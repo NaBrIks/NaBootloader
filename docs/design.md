@@ -1,0 +1,61 @@
+# Design decisions
+
+[Русский](design.ru.md)
+
+## A separate service image
+
+The service and the product application occupy separate flash regions. A
+board may dedicate one large slot to the application and keep the service
+available while that slot is erased and written. An interrupted update can
+leave the application unavailable. Recovery uses the service to upload a
+complete application image again.
+
+The platform and board own the boot decision. The ESP-IDF board uses a
+factory service, a single `ota_0` application and the SDK's OTA selection
+data. The application can explicitly select the factory service and restart.
+On RP2350, Boot ROM runs the service first. The service checks a one-shot
+watchdog flag and chains to the application before starting its transports.
+
+## Flash layout and retained data
+
+The portable C11 core checks physical flash ranges, alignment and access
+permissions. The platform implements erase and program operations. The board
+defines the protected ranges and keeps one authoritative partition layout.
+Where the core validates a layout change, retained sections keep their IDs,
+addresses and sizes. A physical data migration is a separate operation.
+
+The publisher passed to `nb_layout_apply()` must recover a complete layout
+after a power interruption. Boards with only one native table sector must
+document its own recovery procedure. The Pico 2 W partition tool publishes
+one native sector, reads back the result, and attempts to restore the old
+sector on a reported write failure. A power cut during that write may
+require restoring a verified copy through ROM BOOTSEL. The ESP32-C6 profile
+uses a fixed ESP-IDF table installed over USB.
+
+## Shared settings and independent transports
+
+A board can include a serial service, Wi-Fi, HTTP and filesystem access
+independently as its ports permit. Where Wi-Fi is enabled, the service reads
+the product's NaWFstore profiles. ESP-IDF uses its native NVS implementation.
+The optional [NVS adapter](../modules/nvs/README.md) lets other platforms
+read and write an unencrypted NVS v2 image. The transport never needs to
+expose profile credentials in a status response.
+
+The NaWServer update API streams the image through bounded buffers. Image
+validation and publication follow the platform's boot contract. The HTTP
+installation key travels in a request header and is intended for a trusted
+local network. Installation keys and flash images containing device
+configuration belong outside Git.
+
+## Files as a build-time module
+
+On boards with a supported LittleFS partition, the module contributes its
+own routes, navigation link and busy check. The product application and the
+service run at different times, and the service mounts the partition during
+maintenance. It streams each upload to a reserved temporary path and
+publishes it by rename. The filesystem needs space for the old file and its
+replacement until publication.
+
+See the board guides for [ESP32-C6](../boards/esp32_c6/README.md) and
+[Pico 2 W](../boards/pico2_w/README.md) for flash maps, install commands,
+recovery procedures and measured results.

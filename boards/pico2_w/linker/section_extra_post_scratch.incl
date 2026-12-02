@@ -1,0 +1,7 @@
+SECTIONS
+{
+    .nb_rom_workarea (NOLOAD) :
+    {
+        *(.nb_rom_workarea)
+    } > SCRATCH_X
+}

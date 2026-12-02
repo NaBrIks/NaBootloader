@@ -1,5 +1,7 @@
 #include "nabootloader/rp2350.h"
 
+#include <string.h>
+
 #include "hardware/regs/addressmap.h"
 #include "hardware/structs/watchdog.h"
 #include "hardware/watchdog.h"
@@ -38,6 +40,8 @@ static nb_status launch_image(void *context, nb_span image)
     if ((uintptr_t)boot->workarea % sizeof(uint32_t)) {
         return NB_ALIGNMENT;
     }
+    /* The ROM may read untouched fields in its work area during launch. */
+    memset(boot->workarea, 0, boot->workarea_size);
     /* A successful ROM handoff never returns. */
     rom_chain_image((uint8_t *)boot->workarea, boot->workarea_size,
                     XIP_BASE + image.offset, image.size);

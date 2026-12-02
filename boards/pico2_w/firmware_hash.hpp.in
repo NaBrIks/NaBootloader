@@ -1,0 +1,2 @@
+#pragma once
+inline constexpr char firmware_hash[] = R"SHA(@NB_FIRMWARE_HASH_JS@)SHA";

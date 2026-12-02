@@ -1,0 +1,6 @@
+NB_WEB_ROUTE(littlefs_page)
+NB_WEB_ROUTE(littlefs_list)
+NB_WEB_ROUTE(littlefs_download)
+NB_WEB_ROUTE(littlefs_upload)
+NB_WEB_LINK("/bootloader/files", "Файлы")
+NB_WEB_BUSY(littlefsBusy)

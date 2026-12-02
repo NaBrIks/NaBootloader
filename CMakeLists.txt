@@ -14,3 +14,8 @@ if(PROJECT_IS_TOP_LEVEL)
         add_test(NAME nabootloader.core COMMAND nabootloader_tests)
     endif()
 endif()
+
+option(NABOOTLOADER_NVS "Build the optional ESP-IDF NVS port" OFF)
+if(NABOOTLOADER_NVS)
+    add_subdirectory(modules/nvs)
+endif()

@@ -1,0 +1,5 @@
+key,type,encoding,value
+wifi,namespace,,
+shared,data,hex2bin,11223344
+video,namespace,,
+shared,data,hex2bin,aabbccdd

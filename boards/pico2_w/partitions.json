@@ -1,0 +1,11 @@
+{
+  "version": [1, 0],
+  "unpartitioned": {"families": ["absolute"], "permissions": {"secure": "rw", "nonsecure": "", "bootloader": "rw"}},
+  "partitions": [
+    {"name": "NaBootloader", "start": "4K", "size": "456K", "families": [], "permissions": {"secure": "r", "nonsecure": "", "bootloader": "r"}},
+    {"name": "Shared NVS", "start": "460K", "size": "32K", "ignored_during_arm_boot": true, "ignored_during_riscv_boot": true, "families": [], "permissions": {"secure": "rw", "nonsecure": "", "bootloader": "r"}},
+    {"name": "NVS Erase Intent", "start": "492K", "size": "4K", "ignored_during_arm_boot": true, "ignored_during_riscv_boot": true, "families": [], "permissions": {"secure": "rw", "nonsecure": "", "bootloader": "r"}},
+    {"name": "Application", "start": "512K", "size": "3084K", "ignored_during_arm_boot": true, "ignored_during_riscv_boot": true, "families": ["rp2350-arm-s"], "permissions": {"secure": "rw", "nonsecure": "", "bootloader": "rw"}},
+    {"name": "LittleFS", "start": "3596K", "size": "500K", "ignored_during_arm_boot": true, "ignored_during_riscv_boot": true, "families": [], "permissions": {"secure": "rw", "nonsecure": "", "bootloader": "r"}}
+  ]
+}

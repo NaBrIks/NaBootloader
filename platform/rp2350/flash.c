@@ -1,4 +1,5 @@
 #include "nabootloader/rp2350.h"
+#include <string.h>
 
 #include "hardware/flash.h"
 #include "hardware/regs/addressmap.h"
@@ -89,4 +90,16 @@ nb_status nb_rp2350_flash_init(nb_flash *flash, const nb_span *protected_ranges,
     }
     *flash = configured;
     return NB_OK;
+}
+
+/* Access only the ROM table sector, using buffers validated by the layout service. */
+nb_status nb_rp2350_replace_partition_sector(const uint8_t *next, uint8_t *previous, uint8_t *verify)
+{
+    const nb_span sector = {0, FLASH_SECTOR_SIZE};
+    if (read_flash(NULL, sector, previous) != NB_OK) return NB_IO;
+    if (erase_flash(NULL, sector) == NB_OK && program_flash(NULL, sector, next) == NB_OK &&
+        read_flash(NULL, sector, verify) == NB_OK && memcmp(next, verify, sector.size) == 0) return NB_OK;
+    (void)erase_flash(NULL, sector);
+    (void)program_flash(NULL, sector, previous);
+    return NB_IO;
 }

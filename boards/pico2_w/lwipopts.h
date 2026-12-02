@@ -1,0 +1,63 @@
+#pragma once
+#undef LWIP_PROVIDE_ERRNO
+#define LWIP_ERRNO_STDINCLUDE 1
+#include <errno.h>
+#include <sys/time.h>
+#define NO_SYS 0
+#define LWIP_COMPAT_SOCKETS 0
+#define LWIP_TIMEVAL_PRIVATE 0
+#define LWIP_SOCKET 1
+#define LWIP_NETCONN 1
+#define LWIP_SOCKET_SELECT 1
+#define LWIP_SOCKET_POLL 1
+#define LWIP_TCPIP_CORE_LOCKING 1
+#define SYS_LIGHTWEIGHT_PROT 1
+#define MEM_ALIGNMENT 4
+#define MEM_SIZE (12 * 1024)
+#define MEMP_NUM_NETCONN 8
+#define MEMP_NUM_TCP_PCB 6
+#define MEMP_NUM_TCP_PCB_LISTEN 1
+#define MEMP_NUM_TCP_SEG 32
+#define PBUF_POOL_SIZE 12
+#define TCP_MSS 1460
+#define TCP_WND (4 * TCP_MSS)
+#define TCP_SND_BUF (2 * TCP_MSS)
+#define LWIP_IPV4 1
+#define LWIP_IPV6 0
+#define LWIP_DNS 0
+#define LWIP_IGMP 0
+#define LWIP_RAW 0
+#define IP_REASSEMBLY 0
+#define IP_FRAG 0
+#define LWIP_STATS 1
+#define LWIP_STATS_DISPLAY 0
+#define MEM_STATS 1
+#define MEMP_STATS 1
+#define LINK_STATS 0
+#define ETHARP_STATS 0
+#define IP_STATS 0
+#define ICMP_STATS 0
+#define UDP_STATS 0
+#define TCP_STATS 0
+#define SYS_STATS 0
+#define LWIP_ARP 1
+#define LWIP_ETHERNET 1
+#define LWIP_ICMP 1
+#define LWIP_TCP 1
+#define LWIP_UDP 1
+#define LWIP_DHCP 1
+#define LWIP_NETIF_STATUS_CALLBACK 1
+#define LWIP_NETIF_LINK_CALLBACK 1
+#define LWIP_NETIF_TX_SINGLE_PBUF 1
+#define LWIP_SO_SNDTIMEO 1
+#define LWIP_SO_RCVTIMEO 1
+#define LWIP_SO_REUSE 1
+#define LWIP_TCP_KEEPALIVE 1
+#define DHCP_DOES_ARP_CHECK 0
+#define DHCP_DOES_ACD_CHECK 0
+#define TCPIP_THREAD_STACKSIZE 2048
+#define TCPIP_THREAD_PRIO 5
+#define TCPIP_MBOX_SIZE 12
+#define DEFAULT_TCP_RECVMBOX_SIZE 6
+#define DEFAULT_ACCEPTMBOX_SIZE 6
+#define DEFAULT_UDP_RECVMBOX_SIZE 6

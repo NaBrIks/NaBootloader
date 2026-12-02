@@ -1,54 +1,69 @@
 # NaBootloader
 
-[Русский](README.ru.md)
+[Русский](README.ru.md) · [Design](docs/design.md) ·
+[Boards](#boards) · [Build](#build-and-test)
 
-NaBootloader is service firmware for programming a device whose application can
-be replaced independently. The service can run on request after a warm reset
-and remains available when the application cannot start.
+**A way back into an embedded device when its application can’t boot.**
 
-## Boundaries
+NaBootloader runs as a separate service firmware. The board's boot chain
+starts the application in normal operation and selects the service on request
+or when the application image fails validation. Project data and Wi-Fi
+profiles can stay in their own flash partitions during an application update.
 
-| Layer | Responsibility |
+![A service path stays available beside an interrupted application path on a circuit board](docs/images/nabootloader-cover.webp)
+
+## What the service can do
+
+| Job | Capability |
 | --- | --- |
-| Portable C11 core | Read a flash device by physical offset, erase and program allowed ranges, resolve partition IDs, validate a proposed layout, choose service mode or try the application |
-| Platform HAL | Physical flash operations, warm-reset mailbox, image handoff and durable publication of a native partition layout |
-| Board profile | Flash size and anchors, application placement and how the ROM finds the service firmware |
-| Optional modules | USB, HTTP, shared Wi-Fi provisioning, UF2, filesystem access, and USB storage presentation |
+| Recover the application | Start maintenance on request or when the application image is unusable. Upload a complete image to recover a single application slot after an interrupted update. |
+| Update over the network | Stream a firmware image through NaWServer, verify its SHA‑256 and write it with bounded working buffers. Reuse saved profiles through NaWFstore. |
+| Work with flash | Inspect the partition map, read supported ranges and write only where the board permits. Retained partitions keep their identity, address and size during layout changes. |
+| Work with files | Add a LittleFS browser with directory listing, streaming downloads and staged file replacement. |
+| Service over USB | Read status, restart the application or enter the board’s ROM loader on profiles that expose those controls. |
 
-Raw reads cover the registered flash device as permitted by the HAL. Raw
-erase/program operations honor erase/page geometry and the fixed ranges declared
-by the board. Partitions marked for retention keep the same ID, address and
-size when a layout is replaced. `nb_layout_apply()` validates the change before
-invoking the platform publisher, which owns atomic persistence and recovery.
-Changing an address does not move bytes. Relocating durable data needs an
-explicit migration.
+Protocols, update operations and recovery limits are documented per board.
 
-The service can sit near either end of flash where the board boot path allows
-it. The ROM entry point, image placement rules and any fixed bootstrap remain
-platform concerns. For RP2350 the port uses Pico SDK flash operations and
-`rom_chain_image()`. Its flash adapter requires protection of the first
-sector and the running image. The application and service reserve watchdog scratch 0/1.
-The application sets the request and resets the chip. The service consumes that
-request once before bringing up any transport. For ESP, normal execution uses
-a native application or a dedicated service app reached through the platform
-boot path. The exact approach depends on the chip, partition rules and security
-configuration.
+## One core, board-specific boot paths
 
-## Optional modules
+| Layer | Owns |
+| --- | --- |
+| Portable C11 core | Physical ranges, erase and write alignment, protected spans, partition validation and the one-shot service request. |
+| Platform port | Flash I/O, reset state, native image validation and launch, and publication of a native layout where supported. |
+| Board profile | Flash geometry, reserved regions, boot chain and enabled modules. |
+| Optional modules | USB service, Wi-Fi, the HTTP update service and filesystem access. |
 
-- **Networking.** Reuse NaWFstore and its profile storage on ESP-IDF. The Pico
-  integration needs a CYW43 port and an adapter for the board's existing
-  profile store. USB-only builds do not link a Wi-Fi provider.
-- **Update transport.** USB and an optional small NaWServer HTTP page share one
-  update flow. The flow can validate and stream an image into an application
-  slot with bounded working memory.
-- **UF2 and files.** UF2 supplies addressed firmware blocks. A USB drive
-  showing an on-device folder is a separate USB Mass Storage and filesystem
-  module. A simple initial use is a read-only export of selected files. A
-  writable export needs exclusive ownership or an explicit synchronization
-  policy for the filesystem.
+`nb_layout_apply()` validates the requested map before calling the platform
+publisher. Its publisher contract requires recovery of a complete map after
+power loss. Publishing a map changes metadata only. Relocating durable data
+requires an explicit migration. See the [design notes](docs/design.md).
 
-## Build and status
+## Boards
+
+| Board | Status |
+| --- | --- |
+| [ESP32-C6](boards/esp32_c6/README.md) | Hardware verified with USB service, NVS migrated from ESP32-S3, Wi-Fi, and web OTA via on-device HTTP. |
+| [Pico 2 W](boards/pico2_w/README.md) | Hardware verified with USB service, Wi-Fi OTA, shared NVS, native partition management and LittleFS file access. |
+
+## The web build takes real space
+
+| Board | USB service (bytes) | Wi-Fi + web (bytes) | Wi-Fi + web + LittleFS (bytes) |
+| --- | ---: | ---: | ---: |
+| ESP32-C6 | 134,272 | 882,480 | — |
+| Pico 2 W | 41,152 | 428,212 | 451,156 |
+
+The full web image is large. On ESP32-C6 the Wi-Fi-only service image is
+798,160 bytes, and HTTP adds another 84,320 bytes. The numbers above describe
+service images. ESP-IDF builds the second-stage bootloader separately.
+An earlier Pico 2 W link map attributed about 220 KiB to radio firmware and
+configuration, 42 KiB to NaWServer and 36 KiB to lwIP.
+Smaller web stacks exist. The board notes cite bare-metal Ethernet and
+minimal HTTP examples at roughly 30–36 KB of flash on other hardware and
+workloads. [Build details and comparison sources](boards/pico2_w/README.md#wi-fi-build-footprint).
+
+## Build and test
+
+Run the portable tests with CMake 3.21 or newer and a C compiler.
 
 ```sh
 cmake -S . -B build
@@ -56,15 +71,10 @@ cmake --build build
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-The host tests exercise flash bounds and protection, retained partitions,
-layout publication dispatch and the one-shot service request. A Pico SDK link
-check lives in `tests/rp2350`. Set `PICO_SDK_PATH`, `PICO_BOARD` and the vendor
-toolchain when configuring that target.
+The tests cover flash bounds and protection, retained partitions, layout
+publication dispatch and the one-shot maintenance request. For firmware build
+commands and flashing addresses, use the matching [board profile](#boards).
 
-The current delivery is the portable core and the RP2350 SDK adapter. Native
-layout persistence, update journaling, ESP and RISC-V validation, and the
-optional modules are separate integration stages.
-
-[Pico SDK boot ROM API](https://www.raspberrypi.com/documentation/pico-sdk/runtime.html#group_pico_bootrom) ·
-[ESP-IDF partition tables](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/partition-tables.html) ·
-[UF2 format](https://github.com/microsoft/uf2)
+[Optional NVS port and recovery tests](modules/nvs/README.md) ·
+[NaWServer](https://github.com/NaBrIks/NaWServer) ·
+[NaWFstore](https://github.com/NaBrIks/NaWFstore)
