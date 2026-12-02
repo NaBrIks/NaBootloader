@@ -39,10 +39,10 @@ pio run -e c6_web_littlefs
 existing NaWFstore profiles. `c6_web` also serves `/bootloader` and updates
 the application. `c6_web_littlefs` adds the file browser. For Wi-Fi, provide
 NaWFstore beside NaBootloader. The web profiles also need NaWServer beside
-the project and `NABOOTLOADER_KEY_DIR` in the environment. This private
-directory must contain `bootloader_key.h` with `NABOOTLOADER_ACCESS_KEY`.
-Keep the header outside Git. The update key travels over HTTP, so use the
-service on a trusted local network. For the LittleFS profile, set
+the project. Set an optional initial key with `NABOOTLOADER_KEY_DIR` and
+a private `bootloader_key.h` defining `NABOOTLOADER_ACCESS_KEY`.
+The **Access key** dialog saves the active setting in NVS.
+For the LittleFS profile, set
 `NABOOTLOADER_LITTLEFS_PATH` to the source directory containing `lfs.c`
 and `lfs_util.c`.
 See the [web module API](../../modules/esp_web/README.md) for request headers
@@ -50,8 +50,8 @@ and routes.
 
 With ESP-IDF 5.5.6 and size optimization, the USB service image is
 134,272 bytes, Wi-Fi increases it to 798,160 bytes, and the web profile
-with the partition table is 895,184 bytes. The LittleFS web profile is
-927,712 bytes. These are `firmware.bin` file sizes. The second-stage
+with the partition table is 899,360 bytes. The LittleFS web profile is
+930,336 bytes. These are `firmware.bin` file sizes. The second-stage
 bootloader and partition table are separate images.
 
 In an ESP-IDF 5.5.6 shell, the same profiles can be configured with
@@ -81,8 +81,8 @@ For a fresh test board, create the 440 KiB image with
 `mklittlefs -c <seed-dir> -b 4096 -p 256 -s 450560 <image>`. Write it to
 `0x392000` only after checking the board's actual map. The service preserves
 the filesystem and reports mount failures. `/bootloader/files` lists its
-contents and can download or replace individual files after the installation
-key is provided.
+contents and can download or replace individual files. Enter the access
+key if one is configured.
 
 ## Boot and recovery
 
@@ -128,6 +128,9 @@ Another OTA update from the workstation started the application and
 preserved both the LittleFS file and all 24 KiB of the imported NVS.
 On the installed service, Chrome at widths of 320, 390 and 900 px
 showed the same partition table and downloaded the retained file.
+Changing and clearing the access key both persisted across reboots. After
+clearing it, the same client read the partition table and wrote a LittleFS
+file without a key. The two NaWFstore records matched the imported image.
 
 [ESP-IDF partition tables](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32c6/api-guides/partition-tables.html)
 · [ESP-IDF OTA boot selection](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32c6/api-reference/system/ota.html)

@@ -8,7 +8,7 @@ set(NABOOTLOADER_NAWFSTORE_PATH "${CMAKE_CURRENT_LIST_DIR}/../../../NaWFstore"
 set(NABOOTLOADER_NAWSERVER_PATH "${CMAKE_CURRENT_LIST_DIR}/../../../NaWServer"
     CACHE PATH "NaWServer ESP-IDF component directory")
 set(NABOOTLOADER_KEY_DIR "$ENV{NABOOTLOADER_KEY_DIR}"
-    CACHE PATH "Directory containing the private bootloader_key.h")
+    CACHE PATH "Optional directory containing private bootloader_key.h")
 set(NABOOTLOADER_LITTLEFS_PATH "$ENV{NABOOTLOADER_LITTLEFS_PATH}"
     CACHE PATH "Directory with upstream lfs.c and lfs_util.c")
 
@@ -29,10 +29,8 @@ if(NABOOTLOADER_WIFI OR NABOOTLOADER_WEB)
          "${NABOOTLOADER_NAWFSTORE_PATH}")
 endif()
 if(NABOOTLOADER_WEB)
-    if(NOT EXISTS "${NABOOTLOADER_KEY_DIR}/bootloader_key.h")
-        message(FATAL_ERROR "NABOOTLOADER_KEY_DIR must contain the private bootloader_key.h")
-    endif()
     list(APPEND EXTRA_COMPONENT_DIRS "${nabootloader_root}/modules/esp_web"
+         "${nabootloader_root}/modules/esp_access"
          "${nabootloader_root}/modules/esp_partitions"
          "${NABOOTLOADER_NAWSERVER_PATH}")
     list(APPEND NABOOTLOADER_ESP_WEB_MODULES esp_partitions)

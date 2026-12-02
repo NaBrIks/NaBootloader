@@ -54,17 +54,18 @@ that the application ran after the handoff.
 
 ## Optional Wi-Fi service
 
-Enable NABOOTLOADER_WEB and specify NABOOTLOADER_NAWSERVER_PATH,
-NABOOTLOADER_NAWFSTORE_PATH, FREERTOS_KERNEL_PATH and NABOOTLOADER_KEY_DIR.
-The key directory contains the private bootloader_key.h defining
-NABOOTLOADER_ACCESS_KEY. The application and service use the same key and
-read NaWFstore profiles from the shared NVS partition.
+Enable `NABOOTLOADER_WEB` and specify `NABOOTLOADER_NAWSERVER_PATH`,
+`NABOOTLOADER_NAWFSTORE_PATH` and `FREERTOS_KERNEL_PATH`. A fresh service
+starts without a key. To build with an initial key, set
+`NABOOTLOADER_KEY_DIR` to the private directory containing
+`bootloader_key.h` with `NABOOTLOADER_ACCESS_KEY`. **Access key** saves
+the setting in shared NVS, which both the service and application can read.
 
 The application accepts POST /api/bootloader/enter. The service exposes
 /bootloader and GET /api/bootloader/status. POST /api/bootloader/firmware
 takes the HDMI .bin as application/octet-stream with X-Firmware-SHA256.
-The enter, upload and POST /api/bootloader/restart requests require
-X-Update-Key. Use a trusted local network because HTTP carries this key.
+Use `X-Update-Key` for entry, upload and restart when a key is configured.
+Use a trusted local network because HTTP carries this key.
 
 The service writes and reads back bounded sectors within the application
 partition. It holds the first sector in RAM and publishes IMAGE_DEF
@@ -89,7 +90,7 @@ returned by the API are indices in the active table.
 | `POST /api/bootloader/partition/erase?id=N` | Erase a writable data partition |
 | `POST /api/bootloader/layout` | Validate and publish a new ROM table, then restart in service mode |
 
-Every operation requires `X-Update-Key`. Send image bodies as
+If a key is configured, send `X-Update-Key` for each operation. Send image bodies as
 `application/octet-stream` with `Content-Length` and `X-Firmware-SHA256`.
 A raw write also takes `X-Partition-Id`. The loader, shared NVS and its
 erase-intent sector are protected from raw changes. The application uses
@@ -131,7 +132,7 @@ buffers. The file `/.naboot-upload` is reserved for staging uploads.
 The previous file is replaced by a rename after the upload completes.
 Allow free space for the staging file during replacement.
 
-The file API requires `X-Update-Key`. Use `X-File-Path` with an absolute,
+Send `X-Update-Key` if one is configured. Use `X-File-Path` with an absolute,
 percent-encoded LittleFS path. `GET /api/bootloader/files` lists a
 directory. Its first line is allocated and total bytes separated by a
 tab. Each subsequent line contains the type (`d` or `f`), byte length
@@ -139,8 +140,8 @@ and percent-encoded name. `GET /api/bootloader/files/file` downloads
 the selected file. `POST` to the same path streams a raw file body.
 
 With GCC 14.2 size optimization and the compact Pico terminate handler,
-the build with the shared web interface and LittleFS is 466,436 bytes.
-It fits the 456 KiB service partition with 508 bytes free. Before the
+the build with the shared web interface and LittleFS is 465,524 bytes.
+It fits the 456 KiB service partition with 1,420 bytes free. Before the
 shared stylesheet, the web-only build measured 428,212 bytes and the
 original LittleFS module added 2,976 bytes of static RAM.
 

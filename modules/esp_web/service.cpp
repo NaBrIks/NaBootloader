@@ -2,7 +2,7 @@
 #include <nabootloader/esp_web.h>
 #include <nabootloader/esp_wifi.h>
 
-#include "access.hpp"
+#include "access_http.hpp"
 #include "bootloader_style.hpp"
 #include "firmware_hash.hpp"
 #include "page.hpp"
@@ -70,20 +70,11 @@ namespace
         return true;
     }
 
-    template<class RequestType>
-    bool authorized(const RequestType &request)
-    {
-        constexpr std::string_view key = NABOOTLOADER_ACCESS_KEY;
-        char value[key.size() + 1];
-        const auto field = request.readHeader(nb::web::key_header, value, sizeof(value));
-        return field.status == HeaderReadStatus::Ok && nb::web::authorized({value, field.size});
-    }
-
     struct FirmwareAdmission
     {
         Result operator()(HeaderContext &context, HeaderNext &next)
         {
-            if(!authorized(context.request))
+            if(!nb::web::requestAuthorized(context.request))
                 return responseResult(context.response.text(403, "Update key rejected"));
 
             const auto *app = nb_esp_app_partition();
@@ -258,7 +249,7 @@ namespace
 
     SendResult restart(Request &request, Response &response)
     {
-        if(!authorized(request)) return response.text(403, "Update key rejected");
+        if(!nb::web::requestAuthorized(request)) return response.text(403, "Update key rejected");
         if(!nb_esp_try_lock()) return response.text(409, "Operation in progress");
 
         const auto result = scheduleLaunch();
@@ -284,6 +275,14 @@ namespace
         return response.text(200, "NaBootloader");
     }
 
+    SendResult changeKey(Request &request, Response &response, bool clear)
+    {
+        const bool locked = nb_esp_try_lock();
+        const auto result = nb::web::changeAccessKey(request, response, clear, !locked);
+        if(locked) nb_esp_unlock();
+        return result;
+    }
+
     SendResult hashModule(Response &response)
     {
         return response.sendImmutable(200, "text/javascript; charset=utf-8",
@@ -295,11 +294,18 @@ namespace
     Route stylesheet("/bootloader.css", HttpMethod::Get, nb::web::serveStylesheet);
     Route hash("/bootloader-sha256.mjs", HttpMethod::Get, hashModule);
     Route state(nb::web::status_path, HttpMethod::Get, status);
+    Route access_state(nb::web::access_path, HttpMethod::Get, nb::web::accessStatus);
+    Route access_set(nb::web::access_path, HttpMethod::Put, +[](Request &request, Response &response) {
+        return changeKey(request, response, false);
+    });
+    Route access_clear(nb::web::access_path, HttpMethod::Delete, +[](Request &request, Response &response) {
+        return changeKey(request, response, true);
+    });
     Route boot("/api/bootloader/restart", HttpMethod::Post, restart, {}, {}, {}, {}, {BodyMode::None});
     Route firmware("/api/bootloader/firmware", HttpMethod::Post, uploaded, {}, {}, {}, admission_chain,
         {BodyMode::Stream, std::numeric_limits<std::uint32_t>::max(), block_bytes, nullptr,
             [](void *, HttpExchange &exchange) { return update.begin(exchange); }});
-    HandlerBase *const routes[]{&home, &page, &stylesheet, &hash, &state, &boot, &firmware,
+    HandlerBase *const routes[]{&home, &page, &stylesheet, &hash, &state, &access_state, &access_set, &access_clear, &boot, &firmware,
 #define NB_WEB_ROUTE(name) &nb::web::name,
 #define NB_WEB_LINK(path, label)
 #define NB_WEB_BUSY(name)
@@ -342,6 +348,7 @@ esp_err_t nb_esp_web_start(void)
 {
     auto result = nb_esp_wifi_start();
     if(result != ESP_OK) return result;
+    if(!nb::web::initializeAccessKey()) return ESP_FAIL;
 
     esp_timer_create_args_t timer{};
     timer.callback = [](void *) { esp_restart(); };

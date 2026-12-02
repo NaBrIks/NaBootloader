@@ -1,6 +1,6 @@
 #include <nabootloader/esp_partitions.hpp>
 
-#include "access.hpp"
+#include "access_http.hpp"
 #include <NaWServer/request.h>
 #include <NaWServer/response.h>
 #include <esp_partition.h>
@@ -45,7 +45,7 @@ namespace nb::web
 
         SendResult list(Request &request, Response &response)
         {
-            if(!authorized(request.header(key_header).value_or("")))
+            if(!requestAuthorized(request))
                 return response.text(403, "Update key rejected");
 
             constexpr std::size_t capacity = CONFIG_NAWSERVER_TCP_MANAGED_RESPONSE_BYTES;

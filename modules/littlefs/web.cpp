@@ -1,4 +1,4 @@
-#include "access.hpp"
+#include "access_http.hpp"
 #include "bootloader_style.hpp"
 #include "storage.hpp"
 #include "lfs.h"
@@ -67,7 +67,7 @@ namespace nb::web
 
         bool allow(Request &request)
         {
-            return authorized(request.header(key_header).value_or(""));
+            return requestAuthorized(request);
         }
 
         struct Filesystem
@@ -258,10 +258,9 @@ namespace nb::web
 
         BodyReceiver upload(HttpExchange &exchange)
         {
-            char token[64], encoded[768];
-            const auto key = exchange.readHeader(key_header, token, sizeof(token));
+            char encoded[768];
             const auto name = exchange.readHeader(path_header, encoded, sizeof(encoded));
-            if(key.status != HeaderReadStatus::Ok || !authorized({token, key.size}) ||
+            if(!requestAuthorized(exchange) ||
                name.status != HeaderReadStatus::Ok || !lockLittlefs()) return {};
             const auto bytes = exchange.head().content_length;
             if(!path({encoded, name.size}, disk.target, false) || !disk.mount() || bytes > disk.region.size)
@@ -295,123 +294,111 @@ namespace nb::web
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>NaBootloader · LittleFS</title>
 <link rel="icon" href="data:,"><style></style>
 <header class="shell-header"><div class="shell-inner"><h1>NaBootloader</h1>
-<nav class="shell-nav"><a id="back" href="/bootloader" data-label="overview">Overview</a>
-<a aria-current="page" data-label="files">Files</a></nav>
-<button class="language" id="language" type="button">Русский</button></div></header>
+<nav class="shell-nav"><a id="back" href="/bootloader">Overview</a>
+<a aria-current="page">Files</a></nav></div></header>
 <main class="shell-main">
 <section aria-labelledby="files-title">
-<div class="section-head"><h2 id="files-title">LittleFS</h2><span id="usage" class="usage"></span></div>
+<div class="section-head"><h2 id="files-title">LittleFS</h2>
+<strong id="dir" class="files-path" tabindex="0">/</strong>
+<span id="usage" class="usage">— used · — free · — KiB</span></div>
 <div class="control-row">
-<label class="field"><span data-label="key">Update key</span><input id="key" type="password" autocomplete="off"></label>
-<button id="refresh" type="button" data-label="refresh">Refresh</button>
+<label class="field"><span>Update key</span><input id="key" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<label class="field"><span>File</span><input id="file" type="file"></label>
 </div>
-<div class="control-row">
-<div class="actions"><button id="up" type="button" data-label="up" disabled>Up</button><strong id="dir" class="files-path" tabindex="0">/</strong></div>
-<label class="field"><span data-label="file">File</span><input id="file" type="file"></label>
-<div class="actions"><button id="send" class="primary" type="button" data-label="upload">Upload</button>
+<div class="actions"><button id="send" class="primary" type="button">Upload</button>
+<button id="refresh" type="button">Refresh</button>
+<span class="operation-status">
 <output id="status" class="operation-state" role="status" data-state="ready">Ready</output>
-<button id="details" class="icon" type="button" aria-label="LittleFS operation details" disabled>&#9432;</button></div>
-</div>
+<button id="details" class="icon" type="button" aria-label="LittleFS operation details" disabled>&#9432;</button>
+</span></div>
 <div class="table-scroll" id="files-scroll" role="region" aria-labelledby="files-title" tabindex="0">
-<table class="file-table"><thead><tr><th scope="col" data-label="name">Name</th>
-<th class="number" scope="col" data-label="bytes">Bytes</th></tr></thead><tbody id="entries"></tbody></table>
+<table class="file-table"><thead><tr><th scope="col">Name</th>
+<th class="number" scope="col">Bytes</th></tr></thead><tbody id="entries"></tbody></table>
 </div></section></main>
-<dialog id="result" aria-labelledby="result-title"><strong id="result-title" data-label="details">LittleFS operation details</strong>
-<p id="message"></p><form method="dialog"><button data-label="close">Close</button></form></dialog>
+<dialog id="result" aria-labelledby="result-title"><h2 id="result-title">LittleFS operation details</h2>
+<p id="message"></p><form method="dialog"><button>Close</button></form></dialog>
 <script>
 const el=id=>document.getElementById(id),key=el('key'),status=el('status');
-const handoff='nabootloader.update-key',languageKey='nabootloader.language';
-const labels={
- en:{overview:'Overview',files:'Files',key:'Update key',refresh:'Refresh',up:'Up',file:'File',
-     upload:'Upload',name:'Name',bytes:'Bytes',details:'LittleFS operation details',close:'Close',
-     ready:'Ready',working:'Working',saved:'Saved',error:'Failed',missingKey:'Enter the update key.',
-     invalidList:'Incomplete LittleFS listing.',fileSaved:'File saved.',used:'used',free:'free',kib:'KiB'},
- ru:{overview:'Обзор',files:'Файлы',key:'Ключ обновления',refresh:'Обновить',up:'Вверх',file:'Файл',
-     upload:'Загрузить',name:'Имя',bytes:'Байт',details:'Подробности операции LittleFS',close:'Закрыть',
-     ready:'Готов',working:'Выполняется',saved:'Записано',error:'Ошибка',missingKey:'Введите ключ обновления.',
-     invalidList:'Ответ LittleFS неполный.',fileSaved:'Файл записан.',used:'занято',free:'свободно',kib:'КиБ'}
-};
-let folder='/',pending=false,capacity;
-const preferred=sessionStorage.getItem(languageKey);
-let language=preferred==='ru'||preferred==='en'?preferred:navigator.language.startsWith('ru')?'ru':'en';
+const handoff='nabootloader.update-key';
+const labels={ready:'Ready',working:'Working',saved:'Saved',locked:'Key required',error:'Failed'};
+let folder='/',pending=false;
 key.value=sessionStorage.getItem(handoff)||'';sessionStorage.removeItem(handoff);
 el('back').onclick=()=>{if(key.value)sessionStorage.setItem(handoff,key.value);};
-el('language').onclick=()=>{
- language=language==='ru'?'en':'ru';
- sessionStorage.setItem(languageKey,language);
- localize();
-};
 el('details').onclick=()=>el('result').showModal();
 key.oninput=()=>key.removeAttribute('aria-invalid');
-function showUsage(){
- const label=labels[language],used=capacity?.[0],total=capacity?.[1];
- el('usage').textContent=(used===undefined?'—':used/1024)+' '+label.used+' · '+
-  (total===undefined?'—':(total-used)/1024)+' '+label.free+' · '+(total===undefined?'—':total/1024)+' '+label.kib;
-}
-function localize(){
- document.documentElement.lang=language;
- el('language').textContent=language==='ru'?'English':'Русский';
- document.querySelectorAll('[data-label]').forEach(node=>{node.textContent=labels[language][node.dataset.label];});
- status.textContent=labels[language][status.dataset.state];
- el('details').setAttribute('aria-label',labels[language].details);
- showUsage();
-}
 function report(state,detail=''){
- status.dataset.state=state;status.textContent=labels[language][state];
+ status.dataset.state=state;status.textContent=labels[state];
  el('message').textContent=detail;el('details').disabled=!detail;
 }
-const fetchFile=(url,path,init={})=>fetch('/api/bootloader/files'+url,{...init,cache:'no-store',
- headers:{'X-Update-Key':key.value,'X-File-Path':encodeURIComponent(path),'Content-Type':'application/octet-stream'}})
- .then(async r=>{
-  if(r.ok)return r;
-  if(r.status===403)key.setAttribute('aria-invalid','true');
-  throw new Error('HTTP '+r.status+' '+await r.text());
- });
+async function fetchFile(url,path,init={}){
+ const headers={'X-File-Path':encodeURIComponent(path)};
+ if(key.value)headers['X-Update-Key']=key.value;
+ if(init.method==='POST')headers['Content-Type']='application/octet-stream';
+ const response=await fetch('/api/bootloader/files'+url,{...init,cache:'no-store',headers});
+ if(response.ok)return response;
+ if(response.status===403){
+  key.setAttribute('aria-invalid','true');
+  key.focus({preventScroll:true});
+ }
+ throw new Error('HTTP '+response.status+' '+await response.text());
+}
 async function run(work){
  if(pending)return;
- if(!key.value){key.setAttribute('aria-invalid','true');key.focus({preventScroll:true});report('error',labels[language].missingKey);return;}
  pending=true;
  report('working');
  try{await work();if(status.dataset.state==='working')report('ready');}catch(e){report('error',e.message);}
  finally{pending=false;}
 }
 function join(dir,name){return dir==='/'?'/'+name:dir+'/'+name;}
+function fileRow(name,bytes,action,label=''){
+ const row=document.createElement('tr'),button=document.createElement('button');
+ button.type='button';button.className='file-name';button.textContent=name;
+ if(label)button.setAttribute('aria-label',label);
+ button.onclick=()=>run(action);
+ row.insertCell().append(button);
+ const size=row.insertCell();size.className='number';size.textContent=bytes;
+ return row;
+}
 async function load(dest){
  const data=(await (await fetchFile('',dest)).text()).trimEnd().split('\n');
  const [used,total]=data.shift().split('\t').map(Number);
- if(!Number.isFinite(used)||!Number.isFinite(total))throw new Error(labels[language].invalidList);
+ if(!Number.isFinite(used)||!Number.isFinite(total))throw new Error('Incomplete LittleFS listing.');
  const rows=document.createDocumentFragment();
+ if(dest!=='/'){
+  const parent=dest.slice(0,dest.lastIndexOf('/'))||'/';
+  rows.append(fileRow('..','—',()=>load(parent),'Parent directory'));
+ }
  for(const line of data){
   const [kind,bytes,encoded]=line.split('\t'),name=decodeURIComponent(encoded),path=join(dest,name);
-  const row=document.createElement('tr'),button=document.createElement('button');
-  button.type='button';button.className='file-name';
-  button.textContent=kind==='d'?name+'/':name;row.insertCell().append(button);
-  const size=row.insertCell();size.className='number';size.textContent=kind==='d'?'—':bytes;
-  button.onclick=()=>run(async()=>{
-   if(kind==='d'){await load(path);return;}
-   const url=URL.createObjectURL(await (await fetchFile('/file',path)).blob()),a=document.createElement('a');
-   a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  });
-  rows.append(row);
+  if(kind==='d')rows.append(fileRow(name+'/','—',()=>load(path)));
+  else rows.append(fileRow(name,bytes,async()=>{
+    const url=URL.createObjectURL(await (await fetchFile('/file',path)).blob()),a=document.createElement('a');
+    a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   }));
  }
  const scroll=el('files-scroll'),left=scroll.scrollLeft,top=scroll.scrollTop;
  el('entries').replaceChildren(rows);
  scroll.scrollLeft=left;
  scroll.scrollTop=dest===folder?top:0;
  folder=dest;el('dir').textContent=folder;
- capacity=[used,total];showUsage();
- el('up').disabled=folder==='/';
+ el('usage').textContent=(used/1024)+' used · '+((total-used)/1024)+' free · '+(total/1024)+' KiB';
 }
 el('refresh').onclick=()=>run(()=>load(folder));
-el('up').onclick=()=>run(()=>load(folder.slice(0,folder.lastIndexOf('/'))||'/'));
 el('send').onclick=()=>run(async()=>{
  const input=el('file'),file=input.files[0];
  if(!file)return;
  await fetchFile('/file',join(folder,file.name),{method:'POST',body:file});
- input.value='';await load(folder);report('saved',labels[language].fileSaved);
+ input.value='';await load(folder);report('saved','File saved.');
 });
-key.onchange=()=>run(()=>load('/'));
-localize();if(key.value)run(()=>load('/'));
+key.onchange=()=>run(()=>load(folder));
+run(async()=>{
+ const response=await fetch('/api/bootloader/access',{cache:'no-store'});
+ if(!response.ok)throw new Error('HTTP '+response.status+' '+await response.text());
+ const {required}=await response.json();
+ if(typeof required!=='boolean')throw new Error('Incomplete access settings.');
+ if(required&&!key.value){report('locked','Enter the update key.');return;}
+ await load('/');
+});
 </script></html>)HTML";
 
         SendResult pageUi(Response &response)
@@ -425,8 +412,10 @@ localize();if(key.value)run(()=>load('/'));
     Route littlefs_page("/bootloader/files", HttpMethod::Get, pageUi);
     Route littlefs_list("/api/bootloader/files", HttpMethod::Get, list);
     Route littlefs_download("/api/bootloader/files/file", HttpMethod::Get, download);
+    RequireAccessKey file_upload_key;
+    const auto file_upload_chain = makeHeaderChain(file_upload_key);
     Route littlefs_upload("/api/bootloader/files/file", HttpMethod::Post,
-        +[](Response &response) { return response.text(200, "Saved"); }, {}, {}, {}, {},
+        +[](Response &response) { return response.text(200, "Saved"); }, {}, {}, {}, file_upload_chain,
         {BodyMode::Stream, littlefsUploadLimit(), 1024, nullptr,
             [](void *, HttpExchange &exchange) { return upload(exchange); }});
 }

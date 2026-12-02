@@ -15,7 +15,7 @@
   --waiting: #875401;
   --error: #ab2d24;
   --pad: 10px;
-  --gap: 6px;
+  --gap: 8px;
   --target: 28px;
   font: 14px/1.4 system-ui, sans-serif;
 }
@@ -64,7 +64,7 @@ body {
 .shell-nav:empty { display: none; }
 .shell-nav a { display: inline-flex; align-items: center; min-block-size: var(--target); }
 .shell-nav a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
-.language { margin-inline-start: auto; }
+.access-control { margin-inline-start: auto; }
 .shell-main { min-inline-size: 0; min-block-size: 0; overflow: auto; overscroll-behavior: contain; padding: var(--pad); }
 .shell-main > * { min-inline-size: 0; }
 h1, h2 { margin: 0; line-height: 1.25; }
@@ -73,9 +73,10 @@ h2 { font-size: 14px; font-weight: 650; }
 a, .file-name { color: var(--accent); text-underline-offset: 2px; }
 section { margin-block-start: 10px; }
 .shell-main > :first-child { margin-block-start: 0; }
-.section-head { margin-block-end: 4px; }
+.section-head { margin-block-end: var(--gap); }
 .actions { margin-block-start: var(--gap); }
-.section-head .actions { margin-block-start: 0; }
+.control-row .actions, .section-head .actions { margin-block-start: 0; }
+.control-row + .control-row, .actions + .table-scroll, dialog .control-row { margin-block-start: var(--gap); }
 
 .field {
   display: grid;
@@ -131,7 +132,7 @@ button.icon:hover:enabled, button.file-name:hover:enabled { color: var(--accent)
   white-space: nowrap;
 }
 .operation-state[data-state="read"], .operation-state[data-state="saved"], .operation-state[data-state="ok"] { color: var(--success); }
-.operation-state[data-state="working"], .operation-state[data-state="done"] { color: var(--waiting); }
+.operation-state[data-state="working"], .operation-state[data-state="done"], .operation-state[data-state="locked"] { color: var(--waiting); }
 .operation-state[data-state="error"] { color: var(--error); }
 progress { inline-size: 6rem; block-size: 5px; accent-color: var(--accent); }
 
@@ -155,6 +156,7 @@ table:not(.file-table) th:nth-child(3) { inline-size: 15%; }
 .file-table td:first-child { inline-size: 100%; }
 .file-table .number { min-inline-size: 6.5rem; }
 button.file-name { text-align: start; text-decoration: underline; white-space: nowrap; }
+button.file-name[aria-label] { min-inline-size: var(--target); font: 650 1em ui-monospace, monospace; }
 .files-path { min-inline-size: 0; overflow-wrap: anywhere; }
 .usage { color: var(--muted); font-variant-numeric: tabular-nums; }
 

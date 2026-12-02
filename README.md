@@ -49,12 +49,12 @@ requires an explicit migration. See the [design notes](docs/design.md).
 
 | Board | USB service (bytes) | Wi-Fi + web (bytes) | Wi-Fi + web + LittleFS (bytes) |
 | --- | ---: | ---: | ---: |
-| ESP32-C6 | 134,272 | 895,184 | 927,712 |
-| Pico 2 W | 41,152 | 428,212¹ | 466,436 |
+| ESP32-C6 | 134,272 | 899,360 | 930,336 |
+| Pico 2 W | 41,152 | 428,212¹ | 465,524 |
 
 The full web image is large. On ESP32-C6 the Wi-Fi-only service image is
-798,160 bytes. HTTP with the partition view adds 97,024 bytes, and LittleFS
-adds another 32,528 bytes. ESP-IDF builds the second-stage bootloader separately.
+798,160 bytes. HTTP with the partition view adds 101,200 bytes, and LittleFS
+adds another 30,976 bytes. ESP-IDF builds the second-stage bootloader separately.
 An earlier Pico 2 W link map attributed about 220 KiB to radio firmware and
 configuration, 42 KiB to NaWServer and 36 KiB to lwIP.
 Smaller web stacks exist. The board notes cite bare-metal Ethernet and

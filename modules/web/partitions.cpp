@@ -1,5 +1,5 @@
 #include "partitions.hpp"
-#include "access.hpp"
+#include "access_http.hpp"
 #include "board_layout.h"
 
 #include "nabootloader/rp2350.h"
@@ -45,7 +45,7 @@ namespace nb::web
 
         bool authorize(Request &request)
         {
-            return authorized(request.header(key_header).value_or(""));
+            return requestAuthorized(request);
         }
 
         SendResult list(Request &request, Response &response)
@@ -136,10 +136,9 @@ namespace nb::web
         public:
             BodyReceiver begin(HttpExchange &exchange, bool layout)
             {
-                char key[64], hash[65], index[4];
-                const auto token = exchange.readHeader(key_header, key, sizeof(key));
+                char hash[65], index[4];
                 const auto digest = exchange.readHeader("X-Firmware-SHA256", hash, sizeof(hash));
-                if(!available || reload || token.status != HeaderReadStatus::Ok || !authorized({key, token.size}) ||
+                if(!available || reload || !requestAuthorized(exchange) ||
                    digest.status != HeaderReadStatus::Ok || digest.size != 64) return {};
                 nb_span target{0, sector};
                 if(!layout)

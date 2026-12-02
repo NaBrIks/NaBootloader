@@ -9,20 +9,27 @@ service uses NaWFstore's `nawfstore` namespace and keeps the application's
 saved startup settings. An absent or invalid profile store is reported on
 the console. The firmware never erases NVS to recover it.
 
-Set `NABOOTLOADER_KEY_DIR` to a private directory with `bootloader_key.h` and a
-`NABOOTLOADER_ACCESS_KEY` of at least 32 bytes. Keep that header outside Git.
-HTTP sends the key in plaintext, so use the service in a trusted local network.
-The browser page is at `/bootloader` and computes the image hash locally.
+The browser page at `/bootloader` computes the image hash locally.
+Use **Access key** to set or clear the key in NVS. A fresh service starts
+without a key. To supply an initial key at build time, set
+`NABOOTLOADER_KEY_DIR` to a private directory with `bootloader_key.h`
+defining `NABOOTLOADER_ACCESS_KEY`. The NVS setting takes precedence.
+Keys use 1–63 visible ASCII characters without spaces. Keep the header
+outside Git and use the HTTP service on a trusted local network.
 
 | Method and path | Operation |
 | --- | --- |
 | `GET /api/bootloader/status` | Identify the running service |
+| `GET /api/bootloader/access` | Read whether a key is required |
+| `PUT /api/bootloader/access` | Set or change the key using `X-New-Update-Key` |
+| `DELETE /api/bootloader/access` | Persist access without a key |
 | `GET /api/bootloader/partitions` | Read the active ESP-IDF partition table when the board includes the module |
 | `POST /api/bootloader/restart` | Validate and launch the installed application |
 | `POST /api/bootloader/firmware` | Write, validate and launch an ESP-IDF application image |
 
-The partition table and both POST routes require `X-Update-Key`. The table
-returns `id`, `name`, `offset`, `bytes` and `writable` for each entry.
+When a key is configured, send the current `X-Update-Key` for the partition
+table, file operations, key changes and both POST routes. The table returns
+`id`, `name`, `offset`, `bytes` and `writable` for each entry.
 The ESP32-C6 profile exposes the table for inspection and reports raw write
 access as unavailable. When the LittleFS module is selected, the page links
 to the file browser.

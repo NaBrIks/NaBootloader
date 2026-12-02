@@ -42,12 +42,15 @@ read and write an unencrypted NVS v2 image. The transport never needs to
 expose profile credentials in a status response.
 
 The NaWServer update API streams the image through bounded buffers. Image
-validation and publication follow the platform's boot contract. The HTTP
-installation key travels in a request header and is intended for a trusted
-local network. The build compiles it into the firmware from
-`NABOOTLOADER_KEY_DIR/bootloader_key.h`. The overview and Files page pass the
-entered value through tab storage for one transition and remove it on
-arrival. Keep the key and flash images containing configuration outside Git.
+validation and publication follow the platform's boot contract. A fresh
+service starts without an access key. **Access key** on the overview sets
+or clears it in the shared NVS partition at `nabootloader/update_key`.
+The stored setting takes precedence over any initial key supplied by a
+private `NABOOTLOADER_KEY_DIR/bootloader_key.h`. An NVS read error keeps
+protected operations unavailable. HTTP carries the key in a request header
+on the trusted local network. The overview and Files page pass the entered
+value through tab storage for one transition and remove it on arrival.
+Keep keys and flash images containing configuration outside Git.
 
 Both platform web services use the same stylesheet for the overview and
 Files. It travels with the HTML response on the single HTTP connection.
