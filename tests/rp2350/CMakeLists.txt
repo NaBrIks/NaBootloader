@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.21)
+include("${PICO_SDK_PATH}/external/pico_sdk_import.cmake")
+project(NaBootloaderRp2350Check LANGUAGES C CXX ASM)
+pico_sdk_init()
+
+add_subdirectory(../.. core)
+add_subdirectory(../../platform/rp2350 rp2350)
+add_executable(rp2350_link_check main.c)
+target_link_libraries(rp2350_link_check PRIVATE nabootloader_rp2350 pico_stdlib)
+pico_enable_stdio_uart(rp2350_link_check 0)
+pico_enable_stdio_usb(rp2350_link_check 0)
+pico_add_extra_outputs(rp2350_link_check)

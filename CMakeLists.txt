@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.21)
+project(NaBootloader LANGUAGES C)
+
+add_library(nabootloader STATIC src/flash.c src/boot.c)
+target_include_directories(nabootloader PUBLIC include)
+target_compile_features(nabootloader PUBLIC c_std_11)
+set_target_properties(nabootloader PROPERTIES C_EXTENSIONS OFF)
+
+if(PROJECT_IS_TOP_LEVEL)
+    include(CTest)
+    if(BUILD_TESTING)
+        add_executable(nabootloader_tests tests/core.c)
+        target_link_libraries(nabootloader_tests PRIVATE nabootloader)
+        add_test(NAME nabootloader.core COMMAND nabootloader_tests)
+    endif()
+endif()
