@@ -1,0 +1,1 @@
+NB_WEB_ROUTE(partition_list)

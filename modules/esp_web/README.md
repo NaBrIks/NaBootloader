@@ -17,10 +17,17 @@ The browser page is at `/bootloader` and computes the image hash locally.
 | Method and path | Operation |
 | --- | --- |
 | `GET /api/bootloader/status` | Identify the running service |
+| `GET /api/bootloader/partitions` | Read the active ESP-IDF partition table when the board includes the module |
 | `POST /api/bootloader/restart` | Validate and launch the installed application |
 | `POST /api/bootloader/firmware` | Write, validate and launch an ESP-IDF application image |
 
-Both POST routes require `X-Update-Key`. The firmware upload takes an
+The partition table and both POST routes require `X-Update-Key`. The table
+returns `id`, `name`, `offset`, `bytes` and `writable` for each entry.
+The ESP32-C6 profile exposes the table for inspection and reports raw write
+access as unavailable. When the LittleFS module is selected, the page links
+to the file browser.
+
+The firmware upload takes an
 application `.bin` with `Content-Type: application/octet-stream`,
 `Content-Length` and `X-Firmware-SHA256` as 64 hexadecimal digits. Build the
 image for the target chip and the board's application partition. A combined

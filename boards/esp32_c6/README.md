@@ -16,11 +16,11 @@ update module adds HTTP on top of it.
 | `0x010000` | NaBootloader, `factory` | 1024 KiB |
 | `0x110000` | User application, `ota_0` | 2560 KiB |
 | `0x390000` | OTA boot selection | 8 KiB |
-| `0x392000` | Reserved LittleFS data | 440 KiB |
+| `0x392000` | LittleFS data | 440 KiB |
 
 The service checks the board profile against the running map before starting
-its transports. It provides application update and boot control. A file
-browser and partition-table updates are outside this board profile.
+its transports. The web service provides application updates, boot control
+and a read-only partition table. The optional LittleFS module adds file access.
 
 ## Build
 
@@ -32,27 +32,33 @@ as `framework-espidf-v5.5.6`. Run from this board directory.
 pio run -e c6
 pio run -e c6_wifi
 pio run -e c6_web
+pio run -e c6_web_littlefs
 ```
 
 `c6` builds the USB service. `c6_wifi` adds station networking and reads
 existing NaWFstore profiles. `c6_web` also serves `/bootloader` and updates
-the application. For Wi-Fi, provide NaWFstore beside NaBootloader. The web
-profile also needs NaWServer beside the project and `NABOOTLOADER_KEY_DIR`
-in the environment. This private directory must contain `bootloader_key.h`
-with `NABOOTLOADER_ACCESS_KEY`. Keep the header outside Git. The update key
-travels over HTTP, so use the service on a trusted local network.
+the application. `c6_web_littlefs` adds the file browser. For Wi-Fi, provide
+NaWFstore beside NaBootloader. The web profiles also need NaWServer beside
+the project and `NABOOTLOADER_KEY_DIR` in the environment. This private
+directory must contain `bootloader_key.h` with `NABOOTLOADER_ACCESS_KEY`.
+Keep the header outside Git. The update key travels over HTTP, so use the
+service on a trusted local network. For the LittleFS profile, set
+`NABOOTLOADER_LITTLEFS_PATH` to the source directory containing `lfs.c`
+and `lfs_util.c`.
 See the [web module API](../../modules/esp_web/README.md) for request headers
 and routes.
 
 With ESP-IDF 5.5.6 and size optimization, the USB service image is
-134,272 bytes, Wi-Fi increases it to 798,160 bytes, and the complete web
-image is 882,480 bytes. These are `firmware.bin` file sizes. The
-second-stage bootloader and partition table are separate images.
+134,272 bytes, Wi-Fi increases it to 798,160 bytes, and the web profile
+with the partition table is 895,184 bytes. The LittleFS web profile is
+927,712 bytes. These are `firmware.bin` file sizes. The second-stage
+bootloader and partition table are separate images.
 
 In an ESP-IDF 5.5.6 shell, the same profiles can be configured with
 `idf.py -DIDF_TARGET=esp32c6 build`, adding `-DNABOOTLOADER_WIFI=ON`
-or `-DNABOOTLOADER_WEB=ON` for networked builds. Use a separate build
-directory and sdkconfig for each profile.
+or `-DNABOOTLOADER_WEB=ON` for networked builds. Add
+`-DNABOOTLOADER_LITTLEFS=ON` to the web configuration for file access.
+Use a separate build directory and sdkconfig for each profile.
 
 Provision the service and its partition table on a confirmed target. For a
 shared NVS import, use an unencrypted 24 KiB ESP-IDF NVS image. Compare the
@@ -62,6 +68,21 @@ namespace and `cfg0`/`cfg1` records. Radio calibration is performed at boot
 and driver settings stay in RAM. USB command `r` reports the layout, next
 boot target and Wi-Fi status when enabled. `a` verifies the installed
 application, selects it and resets.
+
+## Partition table and files
+
+The web page reads the current entries through ESP-IDF. The authenticated
+`GET /api/bootloader/partitions` response includes the label, offset and
+size of every table entry. The file API mounts only the `littlefs`
+partition, with the shared NVS, OTA selection and boot images protected
+from file operations.
+
+For a fresh test board, create the 440 KiB image with
+`mklittlefs -c <seed-dir> -b 4096 -p 256 -s 450560 <image>`. Write it to
+`0x392000` only after checking the board's actual map. The service preserves
+the filesystem and reports mount failures. `/bootloader/files` lists its
+contents and can download or replace individual files after the installation
+key is provided.
 
 ## Boot and recovery
 
@@ -98,6 +119,15 @@ An on-device HTTP client exercised the same web service via TCP loopback.
 Status returned HTTP 200, missing and wrong keys returned 403, and an
 incorrect SHA-256 returned 422. A correctly hashed 134,176-byte ESP-IDF
 image returned 202, started in `ota_0` and confirmed its first boot.
+
+The web partition view returned the same five entries as the native Flash
+table. A blank LittleFS partition returned 503 and remained erased until
+explicitly initialized. The Files module listed directories, downloaded
+the seed file, and verified an 82,339-byte replacement by full readback.
+Another OTA update from the workstation started the application and
+preserved both the LittleFS file and all 24 KiB of the imported NVS.
+On the installed service, Chrome at widths of 320, 390 and 900 px
+showed the same partition table and downloaded the retained file.
 
 [ESP-IDF partition tables](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32c6/api-guides/partition-tables.html)
 · [ESP-IDF OTA boot selection](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32c6/api-reference/system/ota.html)

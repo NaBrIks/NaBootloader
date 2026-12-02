@@ -3,6 +3,7 @@
 #include <nabootloader/esp_wifi.h>
 
 #include "access.hpp"
+#include "bootloader_style.hpp"
 #include "firmware_hash.hpp"
 #include "page.hpp"
 
@@ -24,6 +25,17 @@
 #include <array>
 #include <cstring>
 #include <limits>
+
+namespace nb::web
+{
+#define NB_WEB_ROUTE(name) extern NaWServer::Route name;
+#define NB_WEB_LINK(path, label)
+#define NB_WEB_BUSY(name)
+#include "web_modules.inc"
+#undef NB_WEB_ROUTE
+#undef NB_WEB_LINK
+#undef NB_WEB_BUSY
+}
 
 namespace
 {
@@ -261,8 +273,9 @@ namespace
 
     SendResult index(Response &response)
     {
-        return response.sendImmutable(200, "text/html; charset=utf-8",
-            {reinterpret_cast<const std::uint8_t *>(nb_esp_web_page), sizeof(nb_esp_web_page) - 1});
+        static constexpr nb::web::StyledPage page(nb_esp_web_page);
+        static_assert(!page.tail.empty());
+        return nb::web::serveStyledPage(response, page);
     }
 
     SendResult status(Response &response)
@@ -279,13 +292,22 @@ namespace
 
     Route home("/", HttpMethod::Get, index);
     Route page("/bootloader", HttpMethod::Get, index);
+    Route stylesheet("/bootloader.css", HttpMethod::Get, nb::web::serveStylesheet);
     Route hash("/bootloader-sha256.mjs", HttpMethod::Get, hashModule);
     Route state(nb::web::status_path, HttpMethod::Get, status);
     Route boot("/api/bootloader/restart", HttpMethod::Post, restart, {}, {}, {}, {}, {BodyMode::None});
     Route firmware("/api/bootloader/firmware", HttpMethod::Post, uploaded, {}, {}, {}, admission_chain,
         {BodyMode::Stream, std::numeric_limits<std::uint32_t>::max(), block_bytes, nullptr,
             [](void *, HttpExchange &exchange) { return update.begin(exchange); }});
-    HandlerBase *const routes[]{&home, &page, &hash, &state, &boot, &firmware};
+    HandlerBase *const routes[]{&home, &page, &stylesheet, &hash, &state, &boot, &firmware,
+#define NB_WEB_ROUTE(name) &nb::web::name,
+#define NB_WEB_LINK(path, label)
+#define NB_WEB_BUSY(name)
+#include "web_modules.inc"
+#undef NB_WEB_ROUTE
+#undef NB_WEB_LINK
+#undef NB_WEB_BUSY
+    };
 
     TcpOptions tcpOptions()
     {

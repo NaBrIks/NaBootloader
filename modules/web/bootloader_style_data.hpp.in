@@ -1,0 +1,3 @@
+#pragma once
+
+inline constexpr char nb_stylesheet[] = R"NBCSS(@NB_BOOTLOADER_CSS@)NBCSS";

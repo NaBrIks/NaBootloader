@@ -5,6 +5,7 @@
 #include "image_id.h"
 #include "wifi.hpp"
 #include "firmware_hash.hpp"
+#include "bootloader_style.hpp"
 
 #include "nabootloader/flash.h"
 #include "hardware/watchdog.h"
@@ -245,98 +246,207 @@ namespace
     } update;
 
     constexpr char html[] = R"HTML(<!doctype html>
-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NaBootloader · Pico 2 W</title>
-<style>
-:root{color-scheme:light dark;font:15px system-ui}body{margin:20px;max-width:900px}
-h1{font-size:19px;margin:0 0 12px}form{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 12px;align-items:center}
-input,button{font:inherit;max-width:100%}.actions,output{grid-column:2}output{min-height:2.7em}progress{width:100%;grid-column:2}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:3px 8px;border-bottom:1px solid GrayText}
-th:nth-child(3),td:nth-child(3){text-align:right}
-</style>
-<h1>NaBootloader · Pico 2 W</h1>
-<form id="update">
-<label for="key">Ключ обновления</label><input id="key" type="password" autocomplete="off" required>
-<label for="file">Образ приложения</label><input id="file" type="file" accept=".bin" required>
-<div class="actions"><button>Записать прошивку</button> <button type="button" id="restart">Запустить приложение</button></div>
-<progress id="progress" max="100" value="0"></progress><output id="status" role="status"></output>
-</form>
-<nav id="modules">)HTML"
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NaBootloader</title>
+<link rel="icon" href="data:,"><style></style>
+<header class="shell-header"><div class="shell-inner"><h1>NaBootloader</h1>
+<nav class="shell-nav" id="modules">)HTML"
 #define NB_WEB_ROUTE(name)
-#define NB_WEB_LINK(path, label) "<a href=\"" path "\">" label "</a> "
+#define NB_WEB_LINK(path, label) "<a href=\"" path "\">" label "</a>"
 #define NB_WEB_BUSY(name)
 #include "web_modules.inc"
 #undef NB_WEB_ROUTE
 #undef NB_WEB_LINK
 #undef NB_WEB_BUSY
-    R"HTML(</nav>
-<section><h2>Разделы Flash</h2><button id="partitions" type="button">Обновить</button> <span id="partition-status" role="status"></span>
-<table><thead><tr><th>Раздел</th><th>Адрес</th><th>КиБ</th><th>Сырая запись</th></tr></thead><tbody id="partition-rows"></tbody></table></section>
+    R"HTML(</nav><button type="button" class="language" id="language">Русский</button></div></header>
+<main class="shell-main">
+  <form id="update" novalidate>
+    <div class="control-row">
+      <label class="field"><span data-label="key">Update key</span><input id="key" type="password" autocomplete="off" required></label>
+      <label class="field"><span data-label="image">Application .bin</span><input id="image" type="file" accept=".bin" required></label>
+    </div>
+    <div class="actions">
+      <button id="write" class="primary" data-label="write">Write and launch</button>
+      <button type="button" id="restart" data-label="restart">Launch installed</button>
+      <span class="operation-status">
+        <output id="state" class="operation-state" role="status" data-state="ready">Ready</output>
+        <button type="button" class="icon" id="details" aria-label="Operation details">&#9432;</button>
+      </span>
+    </div>
+  </form>
+  <section aria-labelledby="partition-title">
+    <div class="section-head"><h2 id="partition-title" data-label="partitions">Flash partitions</h2>
+      <button type="button" id="partition-refresh" data-label="refresh">Refresh</button></div>
+    <div class="table-scroll" role="region" aria-labelledby="partition-title" tabindex="0">
+      <table class="partition-table" aria-labelledby="partition-title"><thead><tr>
+        <th scope="col" data-label="partition">Partition</th>
+        <th scope="col" class="number" data-label="offset">Offset</th>
+        <th scope="col" class="number" data-label="kib">KiB</th>
+        <th scope="col" data-label="writable">Raw write</th>
+      </tr></thead><tbody id="partition-rows"></tbody></table>
+    </div>
+  </section>
+</main>
+<dialog id="result" aria-labelledby="result-title">
+  <strong id="result-title" data-label="details">Operation details</strong>
+  <p id="message"></p>
+  <form method="dialog"><button data-label="close">Close</button></form>
+</dialog>
 <script type="module">
-import {firmwareHash} from "/bootloader-sha256.mjs";
-const form=document.querySelector('#update'),key=document.querySelector('#key'),file=document.querySelector('#file');
-const progress=document.querySelector('#progress'),status=document.querySelector('#status');
-const buttons=[...form.querySelectorAll('button')];
-key.value=sessionStorage.getItem('pico.update-key')||'';sessionStorage.removeItem('pico.update-key');
-document.querySelector('#modules').onclick=e=>{
- if(e.target instanceof HTMLAnchorElement&&key.value)sessionStorage.setItem('pico.update-key',key.value);
+const byId = id => document.getElementById(id);
+const languages = {
+  en: {key:'Update key', image:'Application .bin', write:'Write and launch', restart:'Launch installed',
+       details:'Operation details', close:'Close', ready:'Ready', working:'Working', done:'Restarting', error:'Failed',
+       missingKey:'Enter the update key.', missingImage:'Choose an application .bin.',
+       partitions:'Flash partitions', refresh:'Refresh', partition:'Partition', offset:'Offset', kib:'KiB',
+       writable:'Raw write', yes:'Yes', read:'Read', invalidMap:'Invalid partition data.', files:'Files',
+       offline:'Connection lost.', noApp:'The application did not respond.'},
+  ru: {key:'Ключ обновления', image:'Приложение .bin', write:'Записать и запустить', restart:'Запустить установленное',
+       details:'Подробности операции', close:'Закрыть', ready:'Готов', working:'Выполняется', done:'Перезапуск', error:'Ошибка',
+       missingKey:'Введите ключ обновления.', missingImage:'Выберите образ приложения .bin.',
+       partitions:'Разделы Flash', refresh:'Обновить', partition:'Раздел', offset:'Смещение', kib:'КиБ',
+       writable:'Сырая запись', yes:'Да', read:'Считано', invalidMap:'Некорректные данные разделов.', files:'Файлы',
+       offline:'Связь потеряна.', noApp:'Приложение не ответило.'}
 };
-async function partitions(){
- const msg=document.querySelector('#partition-status');
- try{
-  const r=await fetch('/api/bootloader/partitions',{headers:{'X-Update-Key':key.value},cache:'no-store'});
-  if(!r.ok)throw r.status;
-  const body=document.querySelector('#partition-rows');
-  body.replaceChildren();
-  for(const p of await r.json()){
-   const row=body.insertRow();
-   for(const v of [p.name,'0x'+p.offset.toString(16).padStart(6,'0'),p.bytes/1024,p.writable?'Да':'—'])row.insertCell().textContent=v;
+const key = byId('key'), image = byId('image'), refresh = byId('partition-refresh'), state = byId('state');
+const handoff = 'nabootloader.update-key', languageKey = 'nabootloader.language';
+const savedLanguage = sessionStorage.getItem(languageKey);
+let language = Object.hasOwn(languages, savedLanguage) ? savedLanguage : navigator.language.startsWith('ru') ? 'ru' : 'en';
+let current = 'ready', percent = '';
+key.value = sessionStorage.getItem(handoff) || '';
+sessionStorage.removeItem(handoff);
+
+function formatValues() {
+  const size = new Intl.NumberFormat(language, {maximumFractionDigits:3});
+  document.querySelectorAll('[data-bytes]').forEach(cell => cell.textContent = size.format(Number(cell.dataset.bytes) / 1024));
+  document.querySelectorAll('[data-writable]').forEach(cell =>
+    cell.textContent = cell.dataset.writable === 'true' ? languages[language].yes : '—');
+}
+function localize() {
+  const labels = languages[language];
+  document.documentElement.lang = language;
+  document.querySelectorAll('[data-label]').forEach(node => node.textContent = labels[node.dataset.label]);
+  const files = byId('modules').querySelector('a[href="/bootloader/files"]');
+  if(files) files.textContent = labels.files;
+  byId('language').textContent = language === 'ru' ? 'English' : 'Русский';
+  byId('details').setAttribute('aria-label', labels.details);
+  state.textContent = percent || labels[current];
+  formatValues();
+}
+function busy() { return current === 'working' || current === 'done'; }
+function report(next, detail = '') {
+  current = next;
+  percent = '';
+  state.dataset.state = next;
+  state.textContent = languages[language][next];
+  byId('message').textContent = detail;
+  for(const button of [byId('write'), byId('restart'), refresh]) button.disabled = busy();
+}
+function requireInput(field, message) {
+  if(field.value) return true;
+  field.setAttribute('aria-invalid', 'true');
+  field.focus({preventScroll:true});
+  report('error', languages[language][message]);
+  return false;
+}
+async function readPartitions() {
+  if(busy() || !requireInput(key, 'missingKey')) return;
+  report('working');
+  try {
+    const response = await fetch('/api/bootloader/partitions', {headers:{'X-Update-Key':key.value}, cache:'no-store'});
+    if(!response.ok) {
+      if(response.status === 403) key.setAttribute('aria-invalid', 'true');
+      report('error', `${response.status} ${await response.text()}`);
+      return;
+    }
+    const parts = await response.json();
+    if(!Array.isArray(parts)) throw new Error(languages[language].invalidMap);
+    const fragment = document.createDocumentFragment();
+    for(const part of parts) {
+      if(!part || typeof part.name !== 'string' || !Number.isSafeInteger(part.offset) || part.offset < 0 ||
+         !Number.isSafeInteger(part.bytes) || part.bytes <= 0 || typeof part.writable !== 'boolean')
+        throw new Error(languages[language].invalidMap);
+      const row = document.createElement('tr');
+      row.insertCell().textContent = part.name;
+      const offset = row.insertCell();
+      offset.className = 'number address';
+      offset.textContent = '0x' + part.offset.toString(16).padStart(6, '0');
+      const size = row.insertCell();
+      size.className = 'number';
+      size.dataset.bytes = part.bytes;
+      row.insertCell().dataset.writable = part.writable;
+      fragment.appendChild(row);
+    }
+    byId('partition-rows').replaceChildren(fragment);
+    formatValues();
+    report('read');
+  } catch(error) { report('error', String(error)); }
+}
+async function openApplication() {
+  for(let i = 0; i < 60; ++i) {
+    await new Promise(resolve => setTimeout(resolve, 750));
+    try {
+      const response = await fetch('/health', {cache:'no-store', signal:AbortSignal.timeout(1400)});
+      if(response.ok) { location.assign('/'); return; }
+    } catch {}
   }
-  msg.textContent='';
- }catch(status){msg.textContent='Не удалось прочитать таблицу · '+status;}
+  report('error', languages[language].noApp);
 }
-document.querySelector('#partitions').onclick=partitions;
-if(key.value)partitions();
-async function openApplication(){
- for(let i=0;i<60;i++){
-  await new Promise(resolve=>setTimeout(resolve,750));
-  try{
-   const r=await fetch('/health',{cache:'no-store',signal:AbortSignal.timeout(1400)});
-   if(r.ok){location.assign('/');return;}
-  }catch{}
- }
- status.value='Приложение не ответило';
+async function send(operation) {
+  if(busy() || !requireInput(key, 'missingKey')) return;
+  if(operation === 'firmware' && !requireInput(image, 'missingImage')) return;
+  report('working');
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/bootloader/' + operation);
+    xhr.setRequestHeader('X-Update-Key', key.value);
+    const file = operation === 'firmware' ? image.files[0] : null;
+    if(file) {
+      const {firmwareHash} = await import('/bootloader-sha256.mjs');
+      xhr.setRequestHeader('X-Firmware-SHA256', await firmwareHash(file));
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.upload.onprogress = event => {
+        if(event.lengthComputable) state.textContent = percent = Math.floor(event.loaded * 100 / event.total) + '%';
+      };
+    }
+    xhr.onerror = () => report('error', languages[language].offline);
+    xhr.onload = () => {
+      if(xhr.status === 403) key.setAttribute('aria-invalid', 'true');
+      const detail = `${xhr.status} ${xhr.responseText}`;
+      report(xhr.status === 202 ? 'done' : 'error', detail);
+      if(xhr.status === 202) openApplication();
+    };
+    xhr.send(file);
+  } catch(error) { report('error', String(error)); }
 }
-function transact(path,body,hash){
- buttons.forEach(button=>button.disabled=true);
- const xhr=new XMLHttpRequest();
- xhr.open('POST',path);xhr.setRequestHeader('X-Update-Key',key.value);
- if(hash){xhr.setRequestHeader('X-Firmware-SHA256',hash);xhr.setRequestHeader('Content-Type','application/octet-stream');}
- xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=100*e.loaded/e.total;status.value=e.loaded+'/'+e.total+' Б';}};
- xhr.onerror=()=>{status.value='Связь потеряна';buttons.forEach(button=>button.disabled=false);};
- xhr.onload=()=>{
-  if(xhr.status!==202){status.value='Операция отклонена · HTTP '+xhr.status;buttons.forEach(button=>button.disabled=false);return;}
-  status.value='Приложение запускается…';openApplication().finally(()=>buttons.forEach(button=>button.disabled=false));
- };
- xhr.send(body);
-}
-form.onsubmit=async e=>{
- e.preventDefault();progress.value=0;buttons.forEach(button=>button.disabled=true);
- try {
-  status.value='Проверка образа…';
-  const image=file.files[0];
-  transact('/api/bootloader/firmware',image,await firmwareHash(image));
- } catch (error) {
-  status.value=String(error);buttons.forEach(button=>button.disabled=false);
- }
+key.oninput = () => key.removeAttribute('aria-invalid');
+image.onchange = () => image.removeAttribute('aria-invalid');
+byId('modules').onclick = event => {
+  if(!event.target.closest('a')) return;
+  if(busy()) event.preventDefault();
+  else if(key.value) sessionStorage.setItem(handoff, key.value);
 };
-document.querySelector('#restart').onclick=()=>{if(key.reportValidity())transact('/api/bootloader/restart',null);};
-</script></html>)HTML";
+byId('language').onclick = () => {
+  language = language === 'ru' ? 'en' : 'ru';
+  sessionStorage.setItem(languageKey, language);
+  localize();
+};
+byId('details').onclick = () => byId('result').showModal();
+byId('restart').onclick = () => send('restart');
+byId('update').onsubmit = event => { event.preventDefault(); send('firmware'); };
+refresh.onclick = readPartitions;
+localize();
+if(key.value) readPartitions();
+</script>
+</html>)HTML";
 
     SendResult index(Response &response)
     {
-        return response.sendImmutable(200, "text/html; charset=utf-8",
-            {reinterpret_cast<const uint8_t *>(html), sizeof(html) - 1});
+        static constexpr nb::web::StyledPage page(html);
+        static_assert(!page.tail.empty());
+        return nb::web::serveStyledPage(response, page);
     }
 
     SendResult status(Response &response)
@@ -372,13 +482,14 @@ document.querySelector('#restart').onclick=()=>{if(key.reportValidity())transact
 
     Route home("/", HttpMethod::Get, index);
     Route hash_route("/bootloader-sha256.mjs", HttpMethod::Get, hashModule);
+    Route style_route("/bootloader.css", HttpMethod::Get, nb::web::serveStylesheet);
     Route page_route("/bootloader", HttpMethod::Get, index);
     Route status_route(nb::web::status_path, HttpMethod::Get, status);
     Route reboot_route("/api/bootloader/restart", HttpMethod::Post, reboot);
     Route firmware_route("/api/bootloader/firmware", HttpMethod::Post, accepted, {}, {}, {}, {},
         {BodyMode::Stream, PICO_FLASH_SIZE_BYTES, 1024, nullptr,
             [](void *, HttpExchange &exchange) { return update.begin(exchange); }});
-    HandlerBase *const routes[]{&home, &hash_route, &page_route, &status_route, &reboot_route, &firmware_route,
+    HandlerBase *const routes[]{&home, &hash_route, &style_route, &page_route, &status_route, &reboot_route, &firmware_route,
         &nb::web::partition_list, &nb::web::partition_download, &nb::web::partition_write,
         &nb::web::partition_erase, &nb::web::layout_download, &nb::web::layout_write,
 #define NB_WEB_ROUTE(name) &nb::web::name,

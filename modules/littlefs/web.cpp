@@ -1,13 +1,10 @@
 #include "access.hpp"
-#include "board_layout.h"
-#include "nabootloader/rp2350.h"
-#include "boot/picobin.h"
+#include "bootloader_style.hpp"
+#include "storage.hpp"
 #include "lfs.h"
-#include "pico.h"
 
 #include <NaWServer/request.h>
 #include <NaWServer/route.h>
-#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -19,9 +16,7 @@ namespace nb::web
 
         constexpr auto path_header = "X-File-Path";
         constexpr auto temporary = "/.naboot-upload";
-        constexpr unsigned sector = 4096, page = 256;
-        constexpr nb_span protected_ranges[]{{0, NB_APP_OFFSET}};
-        std::atomic<bool> busy{false};
+        constexpr unsigned sector = littlefs_sector, page = littlefs_page_size;
 
         int hex(char c)
         {
@@ -100,51 +95,40 @@ namespace nb::web
 
             bool mount()
             {
-                const int count = nb_rp2350_partition_count();
-                nb_rp2350_partition app{};
-                if(nb_rp2350_partition_read(3, &app) != NB_OK || app.span.offset != NB_APP_OFFSET) return false;
-                for(int i = 4; i < count; ++i)
-                {
-                    nb_rp2350_partition part{};
-                    if(nb_rp2350_partition_read(i, &part) != NB_OK || std::strcmp(part.name, "LittleFS")) continue;
-                    constexpr auto required = PICOBIN_PARTITION_PERMISSION_S_W_BITS | PICOBIN_PARTITION_PERMISSION_S_R_BITS;
-                    if((part.flags & required) != required || part.span.offset < app.span.offset + app.span.size ||
-                       part.span.offset >= PICO_FLASH_SIZE_BYTES || part.span.size > PICO_FLASH_SIZE_BYTES - part.span.offset ||
-                       part.span.offset % sector || part.span.size % sector ||
-                       nb_rp2350_flash_init(&flash, protected_ranges, 1) != NB_OK) return false;
-                    region = part.span;
-                    config.context = this;
-                    config.read = [](const lfs_config *cfg, lfs_block_t block, lfs_off_t offset, void *data, lfs_size_t size) {
-                        auto &self = *static_cast<Filesystem *>(cfg->context);
-                        const auto range = span(cfg, block, offset, size);
-                        return range.size && nb_flash_read(&self.flash, range, data) == NB_OK ? 0 : LFS_ERR_IO;
-                    };
-                    config.prog = [](const lfs_config *cfg, lfs_block_t block, lfs_off_t offset, const void *data, lfs_size_t size) {
-                        auto &self = *static_cast<Filesystem *>(cfg->context);
-                        const auto range = span(cfg, block, offset, size);
-                        return range.size && nb_flash_program(&self.flash, range, data) == NB_OK ? 0 : LFS_ERR_IO;
-                    };
-                    config.erase = [](const lfs_config *cfg, lfs_block_t block) {
-                        auto &self = *static_cast<Filesystem *>(cfg->context);
-                        const auto range = span(cfg, block, 0, sector);
-                        return range.size && nb_flash_erase(&self.flash, range) == NB_OK ? 0 : LFS_ERR_IO;
-                    };
-                    config.sync = [](const lfs_config *) { return 0; };
-                    config.read_size = page;
-                    config.prog_size = page;
-                    config.block_size = sector;
-                    config.block_count = region.size / sector;
-                    config.block_cycles = 500;
-                    config.cache_size = page;
-                    config.lookahead_size = sizeof(lookahead);
-                    config.read_buffer = read_buffer;
-                    config.prog_buffer = prog_buffer;
-                    config.lookahead_buffer = lookahead;
-                    file_config.buffer = file_buffer;
-                    mounted = lfs_mount(&fs, &config) == 0;
-                    return mounted;
-                }
-                return false;
+                if(!findLittlefsFlash(flash, region) || region.offset % sector || region.size % sector ||
+                   region.size < 2 * sector || flash.geometry.erase_size != sector ||
+                   page % flash.geometry.program_size) return false;
+
+                config.context = this;
+                config.read = [](const lfs_config *cfg, lfs_block_t block, lfs_off_t offset, void *data, lfs_size_t size) {
+                    auto &self = *static_cast<Filesystem *>(cfg->context);
+                    const auto range = span(cfg, block, offset, size);
+                    return range.size && nb_flash_read(&self.flash, range, data) == NB_OK ? 0 : LFS_ERR_IO;
+                };
+                config.prog = [](const lfs_config *cfg, lfs_block_t block, lfs_off_t offset, const void *data, lfs_size_t size) {
+                    auto &self = *static_cast<Filesystem *>(cfg->context);
+                    const auto range = span(cfg, block, offset, size);
+                    return range.size && nb_flash_program(&self.flash, range, data) == NB_OK ? 0 : LFS_ERR_IO;
+                };
+                config.erase = [](const lfs_config *cfg, lfs_block_t block) {
+                    auto &self = *static_cast<Filesystem *>(cfg->context);
+                    const auto range = span(cfg, block, 0, sector);
+                    return range.size && nb_flash_erase(&self.flash, range) == NB_OK ? 0 : LFS_ERR_IO;
+                };
+                config.sync = [](const lfs_config *) { return 0; };
+                config.read_size = page;
+                config.prog_size = page;
+                config.block_size = sector;
+                config.block_count = region.size / sector;
+                config.block_cycles = 500;
+                config.cache_size = page;
+                config.lookahead_size = sizeof(lookahead);
+                config.read_buffer = read_buffer;
+                config.prog_buffer = prog_buffer;
+                config.lookahead_buffer = lookahead;
+                file_config.buffer = file_buffer;
+                mounted = lfs_mount(&fs, &config) == 0;
+                return mounted;
             }
 
             int open(const char *name, int flags)
@@ -173,7 +157,7 @@ namespace nb::web
                 cancelUpload();
                 if(mounted) lfs_unmount(&fs);
                 dir_open = mounted = false;
-                busy.store(false);
+                unlockLittlefs();
             }
 
             BodyReadResult directory(uint8_t *out, std::size_t capacity)
@@ -235,7 +219,7 @@ namespace nb::web
         SendResult list(Request &request, Response &response)
         {
             if(!allow(request)) return response.text(403, "Update key rejected");
-            if(busy.exchange(true)) return response.text(409, "Filesystem busy");
+            if(!lockLittlefs()) return response.text(409, "Filesystem busy");
             if(!path(request.header(path_header).value_or("/"), disk.target, true))
                 return fail(response, 400, "Invalid path");
             if(!disk.mount()) return fail(response, 503, "LittleFS unavailable");
@@ -257,7 +241,7 @@ namespace nb::web
         SendResult download(Request &request, Response &response)
         {
             if(!allow(request)) return response.text(403, "Update key rejected");
-            if(busy.exchange(true)) return response.text(409, "Filesystem busy");
+            if(!lockLittlefs()) return response.text(409, "Filesystem busy");
             if(!path(request.header(path_header).value_or(""), disk.target, false))
                 return fail(response, 400, "Invalid path");
             if(!disk.mount()) return fail(response, 503, "LittleFS unavailable");
@@ -278,7 +262,7 @@ namespace nb::web
             const auto key = exchange.readHeader(key_header, token, sizeof(token));
             const auto name = exchange.readHeader(path_header, encoded, sizeof(encoded));
             if(key.status != HeaderReadStatus::Ok || !authorized({token, key.size}) ||
-               name.status != HeaderReadStatus::Ok || busy.exchange(true)) return {};
+               name.status != HeaderReadStatus::Ok || !lockLittlefs()) return {};
             const auto bytes = exchange.head().content_length;
             if(!path({encoded, name.size}, disk.target, false) || !disk.mount() || bytes > disk.region.size)
             {
@@ -307,58 +291,115 @@ namespace nb::web
                 [](void *self) { static_cast<Filesystem *>(self)->release(); }};
         }
 
-        constexpr char html[] = R"HTML(<!doctype html><html lang="ru"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>NaBootloader · Файлы</title>
-<style>
-:root{color-scheme:light dark;font:15px system-ui}body{margin:20px;max-width:900px}
-h1{font-size:19px}.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-input,button{font:inherit}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{text-align:left;border-bottom:1px solid GrayText;padding:3px 8px}th:nth-child(2),td:nth-child(2){text-align:right}
-td button{background:none;border:0;color:LinkText;text-decoration:underline;padding:0;cursor:pointer}
-#status{display:inline-block;min-width:12em}#dir{overflow-wrap:anywhere}
-</style>
-<a id="back" href="/bootloader">Загрузчик</a><h1>LittleFS</h1>
-<div class="bar"><label for="key">Ключ обновления</label><input id="key" type="password" autocomplete="off">
-<button id="refresh" type="button">Обновить</button><span id="usage"></span></div>
-<p class="bar"><button id="up" type="button">Вверх</button><strong id="dir">/</strong>
-<input id="file" type="file" aria-label="Файл для загрузки">
-<button id="send" type="button">Загрузить</button><span id="status" role="status"></span></p>
-<table><thead><tr><th>Имя</th><th>Байт</th></tr></thead><tbody id="entries"></tbody></table>
+        constexpr char html[] = R"HTML(<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>NaBootloader · LittleFS</title>
+<link rel="icon" href="data:,"><style></style>
+<header class="shell-header"><div class="shell-inner"><h1>NaBootloader</h1>
+<nav class="shell-nav"><a id="back" href="/bootloader" data-label="overview">Overview</a>
+<a aria-current="page" data-label="files">Files</a></nav>
+<button class="language" id="language" type="button">Русский</button></div></header>
+<main class="shell-main">
+<section aria-labelledby="files-title">
+<div class="section-head"><h2 id="files-title">LittleFS</h2><span id="usage" class="usage"></span></div>
+<div class="control-row">
+<label class="field"><span data-label="key">Update key</span><input id="key" type="password" autocomplete="off"></label>
+<button id="refresh" type="button" data-label="refresh">Refresh</button>
+</div>
+<div class="control-row">
+<div class="actions"><button id="up" type="button" data-label="up" disabled>Up</button><strong id="dir" class="files-path" tabindex="0">/</strong></div>
+<label class="field"><span data-label="file">File</span><input id="file" type="file"></label>
+<div class="actions"><button id="send" class="primary" type="button" data-label="upload">Upload</button>
+<output id="status" class="operation-state" role="status" data-state="ready">Ready</output>
+<button id="details" class="icon" type="button" aria-label="LittleFS operation details" disabled>&#9432;</button></div>
+</div>
+<div class="table-scroll" id="files-scroll" role="region" aria-labelledby="files-title" tabindex="0">
+<table class="file-table"><thead><tr><th scope="col" data-label="name">Name</th>
+<th class="number" scope="col" data-label="bytes">Bytes</th></tr></thead><tbody id="entries"></tbody></table>
+</div></section></main>
+<dialog id="result" aria-labelledby="result-title"><strong id="result-title" data-label="details">LittleFS operation details</strong>
+<p id="message"></p><form method="dialog"><button data-label="close">Close</button></form></dialog>
 <script>
 const el=id=>document.getElementById(id),key=el('key'),status=el('status');
-let folder='/',pending=false;
-key.value=sessionStorage.getItem('pico.update-key')||'';sessionStorage.removeItem('pico.update-key');
-el('back').onclick=()=>{if(key.value)sessionStorage.setItem('pico.update-key',key.value);};
+const handoff='nabootloader.update-key',languageKey='nabootloader.language';
+const labels={
+ en:{overview:'Overview',files:'Files',key:'Update key',refresh:'Refresh',up:'Up',file:'File',
+     upload:'Upload',name:'Name',bytes:'Bytes',details:'LittleFS operation details',close:'Close',
+     ready:'Ready',working:'Working',saved:'Saved',error:'Failed',missingKey:'Enter the update key.',
+     invalidList:'Incomplete LittleFS listing.',fileSaved:'File saved.',used:'used',free:'free',kib:'KiB'},
+ ru:{overview:'Обзор',files:'Файлы',key:'Ключ обновления',refresh:'Обновить',up:'Вверх',file:'Файл',
+     upload:'Загрузить',name:'Имя',bytes:'Байт',details:'Подробности операции LittleFS',close:'Закрыть',
+     ready:'Готов',working:'Выполняется',saved:'Записано',error:'Ошибка',missingKey:'Введите ключ обновления.',
+     invalidList:'Ответ LittleFS неполный.',fileSaved:'Файл записан.',used:'занято',free:'свободно',kib:'КиБ'}
+};
+let folder='/',pending=false,capacity;
+const preferred=sessionStorage.getItem(languageKey);
+let language=preferred==='ru'||preferred==='en'?preferred:navigator.language.startsWith('ru')?'ru':'en';
+key.value=sessionStorage.getItem(handoff)||'';sessionStorage.removeItem(handoff);
+el('back').onclick=()=>{if(key.value)sessionStorage.setItem(handoff,key.value);};
+el('language').onclick=()=>{
+ language=language==='ru'?'en':'ru';
+ sessionStorage.setItem(languageKey,language);
+ localize();
+};
+el('details').onclick=()=>el('result').showModal();
+key.oninput=()=>key.removeAttribute('aria-invalid');
+function showUsage(){
+ const label=labels[language],used=capacity?.[0],total=capacity?.[1];
+ el('usage').textContent=(used===undefined?'—':used/1024)+' '+label.used+' · '+
+  (total===undefined?'—':(total-used)/1024)+' '+label.free+' · '+(total===undefined?'—':total/1024)+' '+label.kib;
+}
+function localize(){
+ document.documentElement.lang=language;
+ el('language').textContent=language==='ru'?'English':'Русский';
+ document.querySelectorAll('[data-label]').forEach(node=>{node.textContent=labels[language][node.dataset.label];});
+ status.textContent=labels[language][status.dataset.state];
+ el('details').setAttribute('aria-label',labels[language].details);
+ showUsage();
+}
+function report(state,detail=''){
+ status.dataset.state=state;status.textContent=labels[language][state];
+ el('message').textContent=detail;el('details').disabled=!detail;
+}
 const fetchFile=(url,path,init={})=>fetch('/api/bootloader/files'+url,{...init,cache:'no-store',
  headers:{'X-Update-Key':key.value,'X-File-Path':encodeURIComponent(path),'Content-Type':'application/octet-stream'}})
- .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r;});
+ .then(async r=>{
+  if(r.ok)return r;
+  if(r.status===403)key.setAttribute('aria-invalid','true');
+  throw new Error('HTTP '+r.status+' '+await r.text());
+ });
 async function run(work){
  if(pending)return;
- if(!key.value){key.focus();return;}
+ if(!key.value){key.setAttribute('aria-invalid','true');key.focus({preventScroll:true});report('error',labels[language].missingKey);return;}
  pending=true;
- try{status.textContent='';await work();}catch(e){status.textContent=e.message;}
+ report('working');
+ try{await work();if(status.dataset.state==='working')report('ready');}catch(e){report('error',e.message);}
  finally{pending=false;}
 }
 function join(dir,name){return dir==='/'?'/'+name:dir+'/'+name;}
 async function load(dest){
  const data=(await (await fetchFile('',dest)).text()).trimEnd().split('\n');
  const [used,total]=data.shift().split('\t').map(Number);
- if(!Number.isFinite(total))throw new Error('Ответ LittleFS неполный');
- const rows=el('entries');
- rows.replaceChildren();
+ if(!Number.isFinite(used)||!Number.isFinite(total))throw new Error(labels[language].invalidList);
+ const rows=document.createDocumentFragment();
  for(const line of data){
   const [kind,bytes,encoded]=line.split('\t'),name=decodeURIComponent(encoded),path=join(dest,name);
-  const row=rows.insertRow(),button=document.createElement('button');
+  const row=document.createElement('tr'),button=document.createElement('button');
+  button.type='button';button.className='file-name';
   button.textContent=kind==='d'?name+'/':name;row.insertCell().append(button);
-  row.insertCell().textContent=kind==='d'?'—':bytes;
+  const size=row.insertCell();size.className='number';size.textContent=kind==='d'?'—':bytes;
   button.onclick=()=>run(async()=>{
    if(kind==='d'){await load(path);return;}
    const url=URL.createObjectURL(await (await fetchFile('/file',path)).blob()),a=document.createElement('a');
    a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
+  rows.append(row);
  }
+ const scroll=el('files-scroll'),left=scroll.scrollLeft,top=scroll.scrollTop;
+ el('entries').replaceChildren(rows);
+ scroll.scrollLeft=left;
+ scroll.scrollTop=dest===folder?top:0;
  folder=dest;el('dir').textContent=folder;
- el('usage').textContent=(used/1024)+' занято · '+((total-used)/1024)+' свободно · '+(total/1024)+' КиБ';
+ capacity=[used,total];showUsage();
  el('up').disabled=folder==='/';
 }
 el('refresh').onclick=()=>run(()=>load(folder));
@@ -367,24 +408,25 @@ el('send').onclick=()=>run(async()=>{
  const input=el('file'),file=input.files[0];
  if(!file)return;
  await fetchFile('/file',join(folder,file.name),{method:'POST',body:file});
- input.value='';await load(folder);status.textContent='Файл записан';
+ input.value='';await load(folder);report('saved',labels[language].fileSaved);
 });
-key.onchange=()=>run(()=>load('/'));if(key.value)run(()=>load('/'));
+key.onchange=()=>run(()=>load('/'));
+localize();if(key.value)run(()=>load('/'));
 </script></html>)HTML";
 
         SendResult pageUi(Response &response)
         {
-            return response.sendImmutable(200, "text/html; charset=utf-8",
-                {reinterpret_cast<const uint8_t *>(html), sizeof(html) - 1});
+            static constexpr StyledPage page(html);
+            static_assert(!page.tail.empty());
+            return serveStyledPage(response, page);
         }
     }
 
-    bool littlefsBusy() { return busy.load(); }
     Route littlefs_page("/bootloader/files", HttpMethod::Get, pageUi);
     Route littlefs_list("/api/bootloader/files", HttpMethod::Get, list);
     Route littlefs_download("/api/bootloader/files/file", HttpMethod::Get, download);
     Route littlefs_upload("/api/bootloader/files/file", HttpMethod::Post,
         +[](Response &response) { return response.text(200, "Saved"); }, {}, {}, {}, {},
-        {BodyMode::Stream, PICO_FLASH_SIZE_BYTES, 1024, nullptr,
+        {BodyMode::Stream, littlefsUploadLimit(), 1024, nullptr,
             [](void *, HttpExchange &exchange) { return upload(exchange); }});
 }

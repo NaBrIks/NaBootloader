@@ -139,9 +139,10 @@ and percent-encoded name. `GET /api/bootloader/files/file` downloads
 the selected file. `POST` to the same path streams a raw file body.
 
 With GCC 14.2 size optimization and the compact Pico terminate handler,
-the build is 428,212 bytes with LittleFS disabled and 451,156 bytes with
-it enabled. The module adds 22,944 bytes of Flash and 2,976 bytes of
-static RAM. Both images fit the current 456 KiB bootloader partition.
+the build with the shared web interface and LittleFS is 466,436 bytes.
+It fits the 456 KiB service partition with 508 bytes free. Before the
+shared stylesheet, the web-only build measured 428,212 bytes and the
+original LittleFS module added 2,976 bytes of static RAM.
 
 ## Wi-Fi build footprint
 

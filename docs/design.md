@@ -44,8 +44,15 @@ expose profile credentials in a status response.
 The NaWServer update API streams the image through bounded buffers. Image
 validation and publication follow the platform's boot contract. The HTTP
 installation key travels in a request header and is intended for a trusted
-local network. Installation keys and flash images containing device
-configuration belong outside Git.
+local network. The build compiles it into the firmware from
+`NABOOTLOADER_KEY_DIR/bootloader_key.h`. The overview and Files page pass the
+entered value through tab storage for one transition and remove it on
+arrival. Keep the key and flash images containing configuration outside Git.
+
+Both platform web services use the same stylesheet for the overview and
+Files. It travels with the HTML response on the single HTTP connection.
+The header stays in place while the workspace and wide tables scroll
+within their own regions.
 
 ## Files as a build-time module
 
