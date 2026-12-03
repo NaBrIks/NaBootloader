@@ -260,21 +260,35 @@ namespace
 #undef NB_WEB_ROUTE
 #undef NB_WEB_LINK
 #undef NB_WEB_BUSY
-    R"HTML(</nav><button type="button" class="access-control" id="access" aria-haspopup="dialog">Access key</button>
-</div></header>
+    R"HTML(</nav></div></header>
 <main class="shell-main">
 <form id="update" novalidate>
-  <div class="control-row">
-    <label class="field"><span>Update key</span><input id="key" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
-    <label class="field"><span>Application .bin</span><input id="image" type="file" accept=".bin" required></label>
+  <div class="form-row">
+    <label for="key">Update key</label>
+    <div class="form-cell input-cell">
+      <input id="key" type="password" autocomplete="off" spellcheck="false" autocapitalize="none">
+      <button type="button" id="access" aria-haspopup="dialog">Access key</button>
+    </div>
   </div>
-  <div class="actions">
-    <button class="primary" id="write">Write and launch</button>
-    <button type="button" id="restart">Launch installed</button>
-    <span class="operation-status">
-      <output class="operation-state" id="state" role="status" data-state="ready">Ready</output>
-      <button type="button" class="icon" id="details" aria-label="Operation details">&#9432;</button>
-    </span>
+  <div class="form-row">
+    <label for="image">Application .bin</label>
+    <div class="form-cell input-cell">
+      <input id="image" type="file" accept=".bin" required>
+      <button class="primary" id="write">Write and launch</button>
+    </div>
+  </div>
+  <div class="form-row">
+    <span>Installed application</span>
+    <div class="form-cell"><button type="button" id="restart">Launch</button></div>
+  </div>
+  <div class="form-row">
+    <span>Status</span>
+    <div class="form-cell">
+      <span class="operation-status">
+        <output class="operation-state" id="state" role="status" data-state="ready">Ready</output>
+        <button type="button" class="icon" id="details" aria-label="Operation details">&#9432;</button>
+      </span>
+    </div>
   </div>
 </form>
 <section aria-labelledby="partition-title">
@@ -298,18 +312,29 @@ namespace
 <dialog id="access-dialog" aria-labelledby="access-title">
   <h2 id="access-title">Access key</h2>
   <form id="access-form" novalidate>
-    <div class="control-row">
-      <label class="field"><span>Current key</span><input id="access-current" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
-      <label class="field"><span>New key</span><input id="access-new" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+    <div class="form-row">
+      <label for="access-current">Current key</label>
+      <div class="form-cell input-cell"><input id="access-current" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></div>
     </div>
-    <div class="actions">
-      <button class="primary" id="access-save">Save key</button>
-      <button type="button" id="access-clear">Clear key</button>
+    <div class="form-row">
+      <label for="access-new">New key</label>
+      <div class="form-cell input-cell">
+        <input id="access-new" type="password" autocomplete="off" spellcheck="false" autocapitalize="none">
+        <button class="primary" id="access-save">Save key</button>
+      </div>
+    </div>
+    <div class="form-row">
+      <span>Protection</span>
+      <div class="form-cell">
+        <button type="button" id="access-clear">Clear key</button>
+        <span class="operation-status">
+          <output class="operation-state" id="access-state" role="status" data-state="ready">Unknown</output>
+          <button type="button" class="icon" id="access-details" aria-label="Access key details">&#9432;</button>
+        </span>
+      </div>
+    </div>
+    <div class="form-footer">
       <button type="button" id="access-close">Close</button>
-      <span class="operation-status">
-        <output class="operation-state" id="access-state" role="status" data-state="ready">Unknown</output>
-        <button type="button" class="icon" id="access-details" aria-label="Access key details">&#9432;</button>
-      </span>
     </div>
   </form>
 </dialog>

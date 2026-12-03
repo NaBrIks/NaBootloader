@@ -64,7 +64,6 @@ body {
 .shell-nav:empty { display: none; }
 .shell-nav a { display: inline-flex; align-items: center; min-block-size: var(--target); }
 .shell-nav a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
-.access-control { margin-inline-start: auto; }
 .shell-main { min-inline-size: 0; min-block-size: 0; overflow: auto; overscroll-behavior: contain; padding: var(--pad); }
 .shell-main > * { min-inline-size: 0; }
 h1, h2 { margin: 0; line-height: 1.25; }
@@ -76,7 +75,33 @@ section { margin-block-start: 10px; }
 .section-head { margin-block-end: var(--gap); }
 .actions { margin-block-start: var(--gap); }
 .control-row .actions, .section-head .actions { margin-block-start: 0; }
-.control-row + .control-row, .actions + .table-scroll, dialog .control-row { margin-block-start: var(--gap); }
+.control-row + .control-row, .actions + .table-scroll { margin-block-start: var(--gap); }
+
+#update, #update + section { max-inline-size: 48rem; }
+#update + section, .form-row + .form-row, .form-footer { border-block-start: 1px solid var(--line); }
+#update + section, .form-footer { padding-block-start: var(--gap); }
+.form-row {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: center;
+  gap: 3px var(--gap);
+  padding-block: 5px;
+}
+.form-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+  min-inline-size: 0;
+}
+.input-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) 9.25rem;
+  justify-items: start;
+}
+#access-form .input-cell { grid-template-columns: minmax(0, 16rem) 5.5rem; }
+.form-cell .operation-status { flex-wrap: nowrap; }
+.form-footer { display: flex; justify-content: flex-end; }
 
 .field {
   display: grid;
@@ -113,6 +138,7 @@ input[type="password"], input[type="text"], input[type="number"] {
 }
 input[aria-invalid="true"] { border-color: var(--error); }
 input[type="file"] { inline-size: 16rem; min-inline-size: 0; }
+.input-cell input { inline-size: 100%; }
 input::file-selector-button { min-block-size: var(--target); margin-inline-end: 5px; font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button.icon, button.file-name {
@@ -175,6 +201,7 @@ dialog::backdrop { background: rgb(0 0 0 / 40%); }
 
 @media (max-width: 560px) {
   :root { --pad: 8px; }
+  .form-row { grid-template-columns: minmax(0, 1fr); }
   .field { inline-size: 100%; grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr); }
   .field input { inline-size: 100%; }
 }
