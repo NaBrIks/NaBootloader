@@ -29,6 +29,8 @@ if(NABOOTLOADER_WIFI OR NABOOTLOADER_WEB)
          "${NABOOTLOADER_NAWFSTORE_PATH}")
 endif()
 if(NABOOTLOADER_WEB)
+    include("${nabootloader_root}/modules/web/branding.cmake")
+    nabootloader_web_brand_option()
     list(APPEND EXTRA_COMPONENT_DIRS "${nabootloader_root}/modules/esp_web"
          "${nabootloader_root}/modules/esp_access"
          "${nabootloader_root}/modules/esp_partitions"

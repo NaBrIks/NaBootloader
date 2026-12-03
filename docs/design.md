@@ -57,6 +57,20 @@ Files. It travels with the HTML response on the single HTTP connection.
 The header stays in place while the workspace and wide tables scroll
 within their own regions.
 
+Set `NABOOTLOADER_PROJECT_NAME` at build time to show the project name in
+the shared header and browser tab on Overview and on the optional Files
+page. The default is `NaBootloader`. Configure the access key separately.
+
+For CMake, add `'-DNABOOTLOADER_PROJECT_NAME=Example Project'` to the
+configure command. For PlatformIO, set `NABOOTLOADER_PROJECT_NAME` in the
+environment before configuring the build. Use a fresh CMake cache when
+changing the environment value. An explicit CMake option takes precedence.
+
+```powershell
+$env:NABOOTLOADER_PROJECT_NAME = 'Example Project'
+pio run -e c6_web_littlefs
+```
+
 ## Files as a build-time module
 
 On boards with a supported LittleFS partition, the module contributes its

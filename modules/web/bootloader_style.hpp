@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bootloader_brand.hpp"
 #include <NaWServer/response.h>
 #include <algorithm>
 #include <cstdint>
@@ -34,26 +35,29 @@ namespace nb::web
         return response.sendImmutable(200, "text/css; charset=utf-8", stylesheet());
     }
 
-    struct StyledPage
-    {
-        std::string_view head, tail;
+    inline constexpr std::string_view page_head =
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        "<title>" NABOOTLOADER_PROJECT_NAME "</title><link rel=\"icon\" href=\"data:,\"><style>";
 
-        constexpr explicit StyledPage(std::string_view html)
-            : head(html.substr(0, html.find("</style>"))), tail(html.substr(head.size())) {}
-    };
+    inline constexpr std::string_view page_header =
+        "</style></head><body><header class=\"shell-header\"><div class=\"shell-inner\"><h1>"
+        NABOOTLOADER_PROJECT_NAME "</h1>";
 
     // Stream the shared CSS inside the HTML response so it shares the single
     // HTTP connection without storing another copy in each page.
-    inline NaWServer::SendResult serveStyledPage(NaWServer::Response &response, const StyledPage &page)
+    inline NaWServer::SendResult serveStyledPage(NaWServer::Response &response, const std::string_view &page)
     {
+        const auto length = page_head.size() + stylesheet().size() + page_header.size() + page.size();
         return response.sendOwnedSource(200, "text/html; charset=utf-8",
-            {{const_cast<StyledPage *>(&page), page.head.size() + stylesheet().size() + page.tail.size(),
+            {{const_cast<std::string_view *>(&page), length,
                 [](void *context, std::size_t offset, std::uint8_t *output, std::size_t capacity) {
-                    const auto &page = *static_cast<const StyledPage *>(context);
+                    const auto &page = *static_cast<const std::string_view *>(context);
                     const NaWServer::ByteView parts[]{
-                        {reinterpret_cast<const std::uint8_t *>(page.head.data()), page.head.size()},
+                        {reinterpret_cast<const std::uint8_t *>(page_head.data()), page_head.size()},
                         stylesheet(),
-                        {reinterpret_cast<const std::uint8_t *>(page.tail.data()), page.tail.size()}};
+                        {reinterpret_cast<const std::uint8_t *>(page_header.data()), page_header.size()},
+                        {reinterpret_cast<const std::uint8_t *>(page.data()), page.size()}};
                     for(const auto part : parts)
                     {
                         if(offset < part.size())

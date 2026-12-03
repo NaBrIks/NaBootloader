@@ -290,63 +290,83 @@ namespace nb::web
                 [](void *self) { static_cast<Filesystem *>(self)->release(); }};
         }
 
-        constexpr char html[] = R"HTML(<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>NaBootloader · LittleFS</title>
-<link rel="icon" href="data:,"><style></style>
-<header class="shell-header"><div class="shell-inner"><h1>NaBootloader</h1>
-<nav class="shell-nav"><a id="back" href="/bootloader">Overview</a>
+        constexpr char html[] = R"HTML(<nav class="shell-nav"><a href="/bootloader">Overview</a>
 <a aria-current="page">Files</a></nav></div></header>
 <main class="shell-main">
-<section aria-labelledby="files-title">
-<div class="section-head"><h2 id="files-title">LittleFS</h2>
-<strong id="dir" class="files-path" tabindex="0">/</strong>
-<span id="usage" class="usage">— used · — free · — KiB</span></div>
-<div class="control-row">
-<label class="field"><span>Update key</span><input id="key" type="password" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
-<label class="field"><span>File</span><input id="file" type="file"></label>
-</div>
-<div class="actions"><button id="send" class="primary" type="button">Upload</button>
-<button id="refresh" type="button">Refresh</button>
-<span class="operation-status">
-<output id="status" class="operation-state" role="status" data-state="ready">Ready</output>
-<button id="details" class="icon" type="button" aria-label="LittleFS operation details" disabled>&#9432;</button>
-</span></div>
-<div class="table-scroll" id="files-scroll" role="region" aria-labelledby="files-title" tabindex="0">
-<table class="file-table"><thead><tr><th scope="col">Name</th>
-<th class="number" scope="col">Bytes</th></tr></thead><tbody id="entries"></tbody></table>
-</div></section></main>
+<section class="files-panel" aria-labelledby="files-title">
+  <form class="form-row key-row" id="file-access">
+    <label for="key">Update key</label>
+    <div class="form-cell input-cell">
+      <input id="key" type="password" autocomplete="off" spellcheck="false" autocapitalize="none">
+      <button>Apply</button>
+    </div>
+  </form>
+  <div class="form-row">
+    <label for="file">File</label>
+    <div class="form-cell input-cell">
+      <input id="file" type="file">
+      <button id="send" class="primary" type="button">Upload</button>
+    </div>
+  </div>
+  <div class="form-row">
+    <span>Status</span>
+    <div class="form-cell">
+      <span class="operation-status">
+        <output id="status" class="operation-state" role="status" data-state="ready">Ready</output>
+        <button id="details" class="icon" type="button" aria-label="LittleFS operation details" disabled>&#9432;</button>
+      </span>
+    </div>
+  </div>
+  <div class="section-head files-toolbar">
+    <h2 id="files-title">LittleFS</h2>
+    <button id="refresh" type="button">Refresh</button>
+    <span id="usage" class="usage">— used · — free · — KiB</span>
+    <strong id="dir" class="files-path" tabindex="0" title="/">/</strong>
+  </div>
+  <div class="table-scroll" id="files-scroll" role="region" aria-labelledby="files-title" tabindex="0">
+    <table class="file-table"><thead><tr><th scope="col">Name</th>
+    <th class="number" scope="col">Bytes</th></tr></thead><tbody id="entries"></tbody></table>
+  </div>
+</section></main>
 <dialog id="result" aria-labelledby="result-title"><h2 id="result-title">LittleFS operation details</h2>
 <p id="message"></p><form method="dialog"><button>Close</button></form></dialog>
 <script>
 const el=id=>document.getElementById(id),key=el('key'),status=el('status');
-const handoff='nabootloader.update-key';
+const keySlot='nabootloader.update-key';
 const labels={ready:'Ready',working:'Working',saved:'Saved',locked:'Key required',error:'Failed'};
 let folder='/',pending=false;
-key.value=sessionStorage.getItem(handoff)||'';sessionStorage.removeItem(handoff);
-el('back').onclick=()=>{if(key.value)sessionStorage.setItem(handoff,key.value);};
 el('details').onclick=()=>el('result').showModal();
-key.oninput=()=>key.removeAttribute('aria-invalid');
+key.oninput=()=>{
+ key.removeAttribute('aria-invalid');
+ if(key.value)sessionStorage.setItem(keySlot,key.value);
+ else sessionStorage.removeItem(keySlot);
+};
 function report(state,detail=''){
  status.dataset.state=state;status.textContent=labels[state];
  el('message').textContent=detail;el('details').disabled=!detail;
 }
 async function fetchFile(url,path,init={}){
  const headers={'X-File-Path':encodeURIComponent(path)};
- if(key.value)headers['X-Update-Key']=key.value;
+ const accessKey=key.value;
+ if(accessKey)headers['X-Update-Key']=accessKey;
  if(init.method==='POST')headers['Content-Type']='application/octet-stream';
  const response=await fetch('/api/bootloader/files'+url,{...init,cache:'no-store',headers});
- if(response.ok)return response;
- if(response.status===403){
+ if(response.ok){
+  if(accessKey===key.value)key.removeAttribute('aria-invalid');
+  return response;
+ }
+ if(response.status===403&&accessKey&&accessKey===key.value){
   key.setAttribute('aria-invalid','true');
   key.focus({preventScroll:true});
  }
- throw new Error('HTTP '+response.status+' '+await response.text());
+ throw new Error('HTTP '+response.status+' '+await response.text(),{cause:response.status});
 }
 async function run(work){
  if(pending)return;
  pending=true;
  report('working');
- try{await work();if(status.dataset.state==='working')report('ready');}catch(e){report('error',e.message);}
+ try{await work();if(status.dataset.state==='working')report('ready');}
+ catch(e){report(e.cause===403&&!key.value?'locked':'error',e.message);}
  finally{pending=false;}
 }
 function join(dir,name){return dir==='/'?'/'+name:dir+'/'+name;}
@@ -380,7 +400,7 @@ async function load(dest){
  el('entries').replaceChildren(rows);
  scroll.scrollLeft=left;
  scroll.scrollTop=dest===folder?top:0;
- folder=dest;el('dir').textContent=folder;
+ folder=dest;el('dir').textContent=el('dir').title=dest;
  el('usage').textContent=(used/1024)+' used · '+((total-used)/1024)+' free · '+(total/1024)+' KiB';
 }
 el('refresh').onclick=()=>run(()=>load(folder));
@@ -390,21 +410,20 @@ el('send').onclick=()=>run(async()=>{
  await fetchFile('/file',join(folder,file.name),{method:'POST',body:file});
  input.value='';await load(folder);report('saved','File saved.');
 });
-key.onchange=()=>run(()=>load(folder));
-run(async()=>{
- const response=await fetch('/api/bootloader/access',{cache:'no-store'});
- if(!response.ok)throw new Error('HTTP '+response.status+' '+await response.text());
- const {required}=await response.json();
- if(typeof required!=='boolean')throw new Error('Incomplete access settings.');
- if(required&&!key.value){report('locked','Enter the update key.');return;}
- await load('/');
-});
+el('file-access').onsubmit=event=>{
+ event.preventDefault();
+ run(()=>load(folder));
+};
+onpageshow=()=>{
+ key.value=sessionStorage.getItem(keySlot)||'';
+ key.removeAttribute('aria-invalid');
+ run(()=>load(folder));
+};
 </script></html>)HTML";
 
         SendResult pageUi(Response &response)
         {
-            static constexpr StyledPage page(html);
-            static_assert(!page.tail.empty());
+            static constexpr std::string_view page(html);
             return serveStyledPage(response, page);
         }
     }

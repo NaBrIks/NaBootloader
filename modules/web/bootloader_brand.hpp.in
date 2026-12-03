@@ -1,0 +1,3 @@
+#pragma once
+
+#define NABOOTLOADER_PROJECT_NAME "@NB_BOOTLOADER_NAME@"

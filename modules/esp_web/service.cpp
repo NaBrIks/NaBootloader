@@ -264,8 +264,7 @@ namespace
 
     SendResult index(Response &response)
     {
-        static constexpr nb::web::StyledPage page(nb_esp_web_page);
-        static_assert(!page.tail.empty());
+        static constexpr std::string_view page(nb_esp_web_page);
         return nb::web::serveStyledPage(response, page);
     }
 

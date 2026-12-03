@@ -54,6 +54,8 @@ if(NABOOTLOADER_WEB)
     configure_file(firmware_hash.hpp.in firmware_hash.hpp @ONLY)
     include(../../modules/web/stylesheet.cmake)
     nabootloader_web_stylesheet("${CMAKE_CURRENT_BINARY_DIR}")
+    include(../../modules/web/branding.cmake)
+    nabootloader_web_brand("${CMAKE_CURRENT_BINARY_DIR}")
     include(../../modules/web/access.cmake)
     nabootloader_add_pico_access(nabootloader_pico_access)
     # Let the linker discard unused storage routines within each archive object.

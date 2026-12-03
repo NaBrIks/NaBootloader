@@ -1,13 +1,6 @@
 #pragma once
 
-inline constexpr char nb_esp_web_page[] = R"NBPAGE(<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NaBootloader</title>
-<link rel="icon" href="data:,"><style></style>
-<header class="shell-header"><div class="shell-inner">
-  <h1>NaBootloader</h1><nav class="shell-nav" id="modules">)NBPAGE"
+inline constexpr char nb_esp_web_page[] = R"NBPAGE(<nav class="shell-nav" id="modules">)NBPAGE"
 #define NB_WEB_ROUTE(name)
 #define NB_WEB_LINK(path, label) "<a href=\"" path "\">" label "</a>"
 #define NB_WEB_BUSY(name)
@@ -19,7 +12,7 @@ R"NBPAGE(</nav>
 </div></header>
 <main class="shell-main">
 <form id="update" novalidate>
-  <div class="form-row">
+  <div class="form-row key-row">
     <label for="key">Update key</label>
     <div class="form-cell input-cell">
       <input id="key" type="password" autocomplete="off" spellcheck="false" autocapitalize="none">
@@ -114,13 +107,18 @@ const accessCurrent = byId('access-current');
 const accessNew = byId('access-new');
 const accessState = byId('access-state');
 const accessPath = '/api/bootloader/access';
-const handoff = 'nabootloader.update-key';
+const keySlot = 'nabootloader.update-key';
 const labels = {ready:'Ready', working:'Working', done:'Restarting', error:'Failed', read:'Read'};
 let accessRequired = null;
 let detail = '';
 let accessDetail = '';
-key.value = sessionStorage.getItem(handoff) || '';
-sessionStorage.removeItem(handoff);
+function restoreKey() { key.value = sessionStorage.getItem(keySlot) || ''; }
+function rememberKey() {
+  if(key.value) sessionStorage.setItem(keySlot, key.value);
+  else sessionStorage.removeItem(keySlot);
+}
+restoreKey();
+window.onpageshow = event => { if(event.persisted) restoreKey(); };
 
 function busy() { return state.dataset.state === 'working' || state.dataset.state === 'done'; }
 function report(next, message = '') {
@@ -188,6 +186,7 @@ async function changeAccess(method) {
     }
     accessRequired = method === 'PUT';
     key.value = accessRequired ? newKey : '';
+    rememberKey();
     key.removeAttribute('aria-invalid');
     accessCurrent.value = key.value;
     accessNew.value = '';
@@ -262,10 +261,11 @@ R"NBPAGE(async function readPartitions() {
 #endif
 R"NBPAGE(for(const input of [key, image, accessCurrent, accessNew])
   input.oninput = () => input.removeAttribute('aria-invalid');
+key.addEventListener('input', rememberKey);
 byId('modules').onclick = event => {
   if(!event.target.closest('a')) return;
   if(busy()) event.preventDefault();
-  else if(key.value) sessionStorage.setItem(handoff, key.value);
+  else rememberKey();
 };
 byId('details').onclick = () => showDetails(detail);
 byId('access').onclick = openAccess;

@@ -53,7 +53,7 @@ body {
 }
 
 .shell-header { background: var(--header); border-block-end: 1px solid var(--line); }
-.shell-inner, .shell-nav, .control-row, .actions, .section-head, .operation-status {
+.shell-inner, .shell-nav, .section-head, .operation-status {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -73,20 +73,18 @@ a, .file-name { color: var(--accent); text-underline-offset: 2px; }
 section { margin-block-start: 10px; }
 .shell-main > :first-child { margin-block-start: 0; }
 .section-head { margin-block-end: var(--gap); }
-.actions { margin-block-start: var(--gap); }
-.control-row .actions, .section-head .actions { margin-block-start: 0; }
-.control-row + .control-row, .actions + .table-scroll { margin-block-start: var(--gap); }
 
-#update, #update + section { max-inline-size: 48rem; }
-#update + section, .form-row + .form-row, .form-footer { border-block-start: 1px solid var(--line); }
-#update + section, .form-footer { padding-block-start: var(--gap); }
+#update, #update + section, .files-panel { max-inline-size: 48rem; }
+#update + section, .files-toolbar, .form-row + .form-row, .form-footer { border-block-start: 1px solid var(--line); }
+#update + section, .files-toolbar, .form-footer { padding-block-start: var(--gap); }
 .form-row {
   display: grid;
   grid-template-columns: 10rem minmax(0, 1fr);
   align-items: center;
   gap: 3px var(--gap);
-  padding-block: 5px;
+  padding: 5px var(--gap);
 }
+.key-row { background: var(--surface); border-block-start: 1px solid var(--line); }
 .form-cell {
   display: flex;
   flex-wrap: wrap;
@@ -99,17 +97,10 @@ section { margin-block-start: 10px; }
   grid-template-columns: minmax(0, 16rem) 9.25rem;
   justify-items: start;
 }
-#access-form .input-cell { grid-template-columns: minmax(0, 16rem) 5.5rem; }
+#access-form .input-cell, .files-panel .input-cell { grid-template-columns: minmax(0, 16rem) 5.5rem; }
 .form-cell .operation-status { flex-wrap: nowrap; }
 .form-footer { display: flex; justify-content: flex-end; }
 
-.field {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--gap);
-  min-inline-size: 0;
-}
 button, input {
   min-block-size: var(--target);
   max-inline-size: 100%;
@@ -183,8 +174,8 @@ table:not(.file-table) th:nth-child(3) { inline-size: 15%; }
 .file-table .number { min-inline-size: 6.5rem; }
 button.file-name { text-align: start; text-decoration: underline; white-space: nowrap; }
 button.file-name[aria-label] { min-inline-size: var(--target); font: 650 1em ui-monospace, monospace; }
-.files-path { min-inline-size: 0; overflow-wrap: anywhere; }
-.usage { color: var(--muted); font-variant-numeric: tabular-nums; }
+.files-path { flex: 1; min-inline-size: 3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage { inline-size: 12.5rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 dialog {
   inline-size: min(32rem, calc(100% - 24px));
@@ -202,11 +193,6 @@ dialog::backdrop { background: rgb(0 0 0 / 40%); }
 @media (max-width: 560px) {
   :root { --pad: 8px; }
   .form-row { grid-template-columns: minmax(0, 1fr); }
-  .field { inline-size: 100%; grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr); }
-  .field input { inline-size: 100%; }
-}
-@media (max-width: 360px) {
-  .field { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
 }
 @media (max-width: 560px), (pointer: coarse) {
   :root { --target: 44px; }

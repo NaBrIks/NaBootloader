@@ -10,8 +10,10 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${hash_js}")
 file(READ "${hash_js}" NB_FIRMWARE_HASH_JS)
 configure_file(firmware_hash.hpp.in firmware_hash.hpp @ONLY)
 target_add_binary_data(${COMPONENT_LIB} "${CMAKE_CURRENT_LIST_DIR}/../web/bootloader.css" BINARY)
+include("${CMAKE_CURRENT_LIST_DIR}/../web/branding.cmake")
+nabootloader_web_brand("${CMAKE_BINARY_DIR}/web-brand")
 target_include_directories(${COMPONENT_LIB} PRIVATE
-    "${CMAKE_CURRENT_BINARY_DIR}" ../web)
+    "${CMAKE_CURRENT_BINARY_DIR}" "${CMAKE_BINARY_DIR}/web-brand" ../web)
 
 set(web_module_includes "")
 foreach(web_module IN LISTS NABOOTLOADER_ESP_WEB_MODULES)
