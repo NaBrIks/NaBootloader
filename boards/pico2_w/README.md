@@ -159,8 +159,8 @@ With one HTTP client, the FreeRTOS heap reserve is 48 KiB, the lwIP heap
 reserve is 12 KiB, and the receive pool contains 12 pbufs. During the
 1,068,296-byte upload the observed peaks were 20,680 bytes of FreeRTOS
 heap, 6,160 bytes of lwIP heap, and 6 pbufs. HTTP confirmed the write
-after 12.1 seconds. The verified application rejoined KIoT and served
-its settings page. At about −80 dBm, joining and DHCP took roughly two
+after 12.1 seconds. The verified application rejoined the saved network and
+served its settings page. At about −80 dBm, joining and DHCP took roughly two
 minutes on this run.
 
 For comparison, Mongoose measured 35,800 bytes of Flash for its built-in
