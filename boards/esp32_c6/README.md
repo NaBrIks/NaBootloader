@@ -48,11 +48,11 @@ and `lfs_util.c`.
 See the [web module API](../../modules/esp_web/README.md) for request headers
 and routes.
 
-With ESP-IDF 5.5.6 and size optimization, the USB service image is
-134,272 bytes, Wi-Fi increases it to 798,160 bytes, and the web profile
-with the partition table is 899,360 bytes. The LittleFS web profile is
-930,336 bytes. These are `firmware.bin` file sizes. The second-stage
-bootloader and partition table are separate images.
+With ESP-IDF 5.5.6 and size optimization, the web profile with LittleFS
+and the buffered USB console is 940,768 bytes. Earlier builds measured
+134,272 bytes for USB, 798,160 bytes with Wi-Fi and 899,360 bytes with
+the web partition view. These are `firmware.bin` file sizes. The
+second-stage bootloader and partition table are separate images.
 
 In an ESP-IDF 5.5.6 shell, the same profiles can be configured with
 `idf.py -DIDF_TARGET=esp32c6 build`, adding `-DNABOOTLOADER_WIFI=ON`

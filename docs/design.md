@@ -29,8 +29,8 @@ after a power interruption. Boards with only one native table sector must
 document its own recovery procedure. The Pico 2 W partition tool publishes
 one native sector, reads back the result, and attempts to restore the old
 sector on a reported write failure. A power cut during that write may
-require restoring a verified copy through ROM BOOTSEL. The ESP32-C6 profile
-uses a fixed ESP-IDF table installed over USB.
+require restoring a verified copy through ROM BOOTSEL. The ESP32-C6 and
+ESP32-S3 profiles use fixed ESP-IDF tables installed over USB.
 
 ## Shared settings and independent transports
 
@@ -80,6 +80,7 @@ maintenance. It streams each upload to a reserved temporary path and
 publishes it by rename. The filesystem needs space for the old file and its
 replacement until publication.
 
-See the board guides for [ESP32-C6](../boards/esp32_c6/README.md) and
-[Pico 2 W](../boards/pico2_w/README.md) for flash maps, install commands,
-recovery procedures and measured results.
+See the board guides for [ESP32-C6](../boards/esp32_c6/README.md),
+[ESP32-S3](../boards/esp32_s3/README.md) and
+[Pico 2 W](../boards/pico2_w/README.md) for Flash maps, installation and
+recovery procedures, and verification results.

@@ -43,18 +43,21 @@ requires an explicit migration. See the [design notes](docs/design.md).
 | Board | Status |
 | --- | --- |
 | [ESP32-C6](boards/esp32_c6/README.md) | Hardware verified with USB service, NVS migrated from ESP32-S3, Wi-Fi OTA, native partition listing and LittleFS file access. |
+| [ESP32-S3 DevKitC-1 N16R8](boards/esp32_s3/README.md) | USB console, Wi-Fi station and switching between MAIN and the factory service verified on hardware. HTTP firmware upload pending. |
 | [Pico 2 W](boards/pico2_w/README.md) | Hardware verified with USB service, Wi-Fi OTA, shared NVS, native partition management and LittleFS file access. |
 
 ## The web build takes real space
 
 | Board | USB service (bytes) | Wi-Fi + web (bytes) | Wi-Fi + web + LittleFS (bytes) |
 | --- | ---: | ---: | ---: |
-| ESP32-C6 | 134,272 | 899,360 | 930,336 |
+| ESP32-C6 | 134,272² | 899,360² | 940,768 |
+| ESP32-S3 DevKitC-1 N16R8 | — | 820,528 | — |
 | Pico 2 W | 41,152 | 428,212¹ | 465,524 |
 
-The full web image is large. On ESP32-C6 the Wi-Fi-only service image is
-798,160 bytes. HTTP with the partition view adds 101,200 bytes, and LittleFS
-adds another 30,976 bytes. ESP-IDF builds the second-stage bootloader separately.
+The full web image is large. In the earlier ESP32-C6 measurements, the
+Wi-Fi-only image was 798,160 bytes. HTTP with the partition view added
+101,200 bytes, and LittleFS added another 30,976 bytes. ESP-IDF builds the
+second-stage bootloader separately.
 An earlier Pico 2 W link map attributed about 220 KiB to radio firmware and
 configuration, 42 KiB to NaWServer and 36 KiB to lwIP.
 Smaller web stacks exist. The board notes cite bare-metal Ethernet and
@@ -62,6 +65,8 @@ minimal HTTP examples at roughly 30–36 KB of flash on other hardware and
 workloads. [Build details and comparison sources](boards/pico2_w/README.md#wi-fi-build-footprint).
 
 ¹ The Pico 2 W web-only measurement predates the shared stylesheet.
+
+² These ESP32-C6 measurements predate the buffered USB console.
 
 ## Build and test
 

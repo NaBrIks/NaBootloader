@@ -1,5 +1,6 @@
-idf_component_register(SRCS "main.c"
-    PRIV_REQUIRES esp_idf app_update spi_flash esp_system freertos)
+idf_component_register(SRCS "main.c" "../../esp_idf_service/service.c"
+    PRIV_INCLUDE_DIRS "../../esp_idf_service"
+    PRIV_REQUIRES esp_idf app_update spi_flash esp_system freertos esp_driver_usb_serial_jtag)
 if(NABOOTLOADER_WEB)
     idf_component_optional_requires(PRIVATE esp_web)
 endif()

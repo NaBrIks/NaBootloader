@@ -1,0 +1,7 @@
+/.pio/
+/build/
+/dependencies.lock
+/sdkconfig
+/sdkconfig.old
+/sdkconfig.s3_web
+/sdkconfig.s3_web.old
