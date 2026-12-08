@@ -1,3 +1,46 @@
-/build/
-/.vs/
-/CMakeUserPresets.json
+# Build outputs
+build/
+build-*/
+.pio/
+managed_components/
+dependencies.lock
+
+# ESP-IDF generated configs (keep sdkconfig.defaults)
+sdkconfig
+sdkconfig.*
+!sdkconfig.defaults
+
+# Local credentials, private keys and machine configuration
+bootloader_key.h
+local/
+.local/
+.private/
+.env
+.env.*
+!.env.example
+CMakeUserPresets.json
+
+# Flash images, dumps, logs and compiled artifacts
+backups/
+*.log
+*.uf2
+*.elf
+*.map
+*.bin
+!modules/nvs/tests/fixtures/esp-idf.bin
+*.o
+*.obj
+*.a
+*.exe
+*.pdb
+
+# IDE and OS caches
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

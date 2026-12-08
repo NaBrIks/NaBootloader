@@ -1,7 +1,7 @@
 # NaBootloader
 
 [Русский](README.ru.md) · [Design](docs/design.md) ·
-[Boards](#boards) · [Build](#build-and-test)
+[Boards](#boards) · [Build](#build-and-test) · [MIT](LICENSE)
 
 **A way back into an embedded device when its application can’t boot.**
 
@@ -50,23 +50,19 @@ requires an explicit migration. See the [design notes](docs/design.md).
 
 | Board | USB service (bytes) | Wi-Fi + web (bytes) | Wi-Fi + web + LittleFS (bytes) |
 | --- | ---: | ---: | ---: |
-| ESP32-C6 | 134,272² | 899,360² | 940,768 |
+| ESP32-C6 | 134,272 | 899,360 | 940,768 |
 | ESP32-S3 DevKitC-1 N16R8 | — | 820,528 | — |
-| Pico 2 W | 41,152 | 428,212¹ | 465,524 |
+| Pico 2 W | 41,152 | 428,212 | 465,524 |
 
-The full web image is large. In the earlier ESP32-C6 measurements, the
-Wi-Fi-only image was 798,160 bytes. HTTP with the partition view added
-101,200 bytes, and LittleFS added another 30,976 bytes. ESP-IDF builds the
-second-stage bootloader separately.
-An earlier Pico 2 W link map attributed about 220 KiB to radio firmware and
-configuration, 42 KiB to NaWServer and 36 KiB to lwIP.
-Smaller web stacks exist. The board notes cite bare-metal Ethernet and
-minimal HTTP examples at roughly 30–36 KB of flash on other hardware and
-workloads. [Build details and comparison sources](boards/pico2_w/README.md#wi-fi-build-footprint).
-
-¹ The Pico 2 W web-only measurement predates the shared stylesheet.
-
-² These ESP32-C6 measurements predate the buffered USB console.
+Exact sizes depend on build options and enabled firmware modules. The full web
+image is large. In the earlier ESP32-C6 measurements, the Wi-Fi-only image was
+798,160 bytes. HTTP with the partition view added 101,200 bytes, and LittleFS
+added another 30,976 bytes. ESP-IDF builds the second-stage bootloader
+separately. An earlier Pico 2 W link map attributed about 220 KiB to radio
+firmware and configuration, 42 KiB to NaWServer and 36 KiB to lwIP. Smaller
+web stacks exist. The board notes cite bare-metal Ethernet and minimal HTTP
+examples at roughly 30–36 KB of flash on other hardware and workloads.
+[Build details and comparison sources](boards/pico2_w/README.md#wi-fi-build-footprint).
 
 ## Build and test
 
@@ -79,9 +75,31 @@ ctest --test-dir build -C Debug --output-on-failure
 ```
 
 The tests cover flash bounds and protection, retained partitions, layout
-publication dispatch and the one-shot maintenance request. For firmware build
-commands and flashing addresses, use the matching [board profile](#boards).
+publication dispatch and the one-shot maintenance request. Add
+`-DNABOOTLOADER_NVS=ON` to build and test the optional non-ESP32 NVS adapter
+(requires a C++17 compiler).
 
-[Optional NVS port and recovery tests](modules/nvs/README.md) ·
-[NaWServer](https://github.com/NaBrIks/NaWServer) ·
-[NaWFstore](https://github.com/NaBrIks/NaWFstore)
+## Modules and external dependencies
+
+The portable C11 core has no external dependencies. Optional modules and board
+firmwares pull in only the components selected for a build:
+
+- **Wi-Fi and web OTA**: [NaWFstore](https://github.com/NaBrIks/NaWFstore) and
+  [NaWServer](https://github.com/NaBrIks/NaWServer) (placed beside
+  NaBootloader or set via `NABOOTLOADER_NAWFSTORE_PATH` and
+  `NABOOTLOADER_NAWSERVER_PATH`). See the
+  [ESP-IDF web module API](modules/esp_web/README.md).
+- **LittleFS file browser** (`NABOOTLOADER_LITTLEFS=ON`): upstream
+  [LittleFS](https://github.com/littlefs-project/littlefs) via
+  `NABOOTLOADER_LITTLEFS_PATH`.
+- **Shared NVS on non-ESP32 targets** (`-DNABOOTLOADER_NVS=ON`):
+  [optional NVS adapter](modules/nvs/README.md).
+- **Board SDKs**: ESP-IDF 5.5.6 for ESP32-C6 and ESP32-S3; Pico SDK 2.3.1 (and
+  FreeRTOS-Kernel for web builds) for Pico 2 W. For firmware build commands and
+  flashing addresses, use the matching [board profile](#boards).
+
+Project-authored code is MIT. Vendored ESP-IDF NVS files in
+[modules/nvs/vendor/esp-idf](modules/nvs/vendor/esp-idf/UPSTREAM.md) (used only
+by the optional non-ESP32 NVS adapter) remain Apache-2.0, and external SDKs and
+libraries retain their own licenses: [LICENSE](LICENSE) ·
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
