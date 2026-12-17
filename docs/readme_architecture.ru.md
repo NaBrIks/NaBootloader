@@ -1,6 +1,6 @@
-# Почему загрузчик устроен так
+# Архитектура NaBootloader
 
-[English](design.md)
+[English](readme_architecture.md)
 
 ## Отдельный образ сервиса
 

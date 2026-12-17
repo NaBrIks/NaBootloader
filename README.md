@@ -1,7 +1,8 @@
 # NaBootloader
 
-[Русский](README.ru.md) · [Design](docs/design.md) ·
-[Boards](#boards) · [Build](#build-and-test) · [MIT](LICENSE)
+[Русский](README.ru.md) · [Docs](docs/README.md) ·
+[Architecture](docs/readme_architecture.md) · [Boards](#boards) ·
+[Build](#build-and-test) · [MIT](LICENSE)
 
 **A way back into an embedded device when its application can’t boot.**
 
@@ -36,7 +37,8 @@ Protocols, update operations and recovery limits are documented per board.
 `nb_layout_apply()` validates the requested map before calling the platform
 publisher. Its publisher contract requires recovery of a complete map after
 power loss. Publishing a map changes metadata only. Relocating durable data
-requires an explicit migration. See the [design notes](docs/design.md).
+requires an explicit migration. See the
+[architecture guide](docs/readme_architecture.md).
 
 ## Boards
 

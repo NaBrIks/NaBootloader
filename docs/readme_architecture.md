@@ -1,6 +1,6 @@
-# Design decisions
+# NaBootloader Architecture
 
-[Русский](design.ru.md)
+[Русский](readme_architecture.ru.md)
 
 ## A separate service image
 
